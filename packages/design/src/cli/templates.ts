@@ -177,7 +177,7 @@ export default function ButtonSpecimen() {
 }
 `
 
-export function canvasJson(title: string): string {
+export function canvasJson(title: string, src = 'screens/Main.tsx'): string {
   return `${JSON.stringify(
     {
       title,
@@ -185,7 +185,7 @@ export function canvasJson(title: string): string {
         {
           id: 'main',
           title: 'Main',
-          sections: [{ title: 'Screens', items: [{ src: 'screens/Main.tsx', device: 'desktop' }] }],
+          sections: [{ title: 'Screens', items: [{ src, device: 'desktop' }] }],
         },
       ],
     },

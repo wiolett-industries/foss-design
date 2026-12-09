@@ -1,10 +1,39 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { DESIGN_DIR, designPaths } from '../../core/paths'
-import { ID_PATTERN } from '../../core/schema'
+import { FRAMEWORKS, type Framework, ID_PATTERN } from '../../core/schema'
 import { titleize } from '../../core/text'
 import { CliError, dim, green, print } from '../log'
 import { BUTTON_SPECIMEN_TSX, BUTTON_TSX, canvasJson, mainScreen, OVERVIEW_MD, TOKENS_CSS } from '../templates'
+import {
+  BUTTON_SPECIMEN_VUE,
+  BUTTON_VUE,
+  CARD_SPECIMEN_VUE,
+  CARD_VUE,
+  INPUT_SPECIMEN_VUE,
+  INPUT_VUE,
+  mainScreenVue,
+} from '../templates-vue'
+
+type Stack = Exclude<Framework, 'astro'>
+
+/** `--framework` checked: one of the stacks the CLI can scaffold. */
+export function parseFramework(value: string | undefined): Stack | undefined {
+  if (value === undefined) return undefined
+  if (value === 'astro') throw new CliError('--framework astro is not supported yet; use react, vue or html')
+  if (!(FRAMEWORKS as readonly string[]).includes(value))
+    throw new CliError(`--framework takes react, vue or html, not "${value}"`)
+  return value as Stack
+}
+
+/** The stack design.json names, `react` when none (or it cannot be read). */
+function configuredFramework(configFile: string): Stack {
+  try {
+    const value = JSON.parse(fs.readFileSync(configFile, 'utf8')).framework
+    if (value === 'vue' || value === 'html') return value
+  } catch {}
+  return 'react'
+}
 
 function write(file: string, content: string, root: string): boolean {
   if (fs.existsSync(file)) {
@@ -39,10 +68,14 @@ function projectName(root: string): string {
   return path.basename(root)
 }
 
-export function runInit(root: string, options: { name?: string; gitignore: boolean }) {
+export function runInit(root: string, options: { name?: string; gitignore: boolean; framework?: Stack }) {
   const paths = designPaths(root)
   print(`Setting up ${DESIGN_DIR} in ${root}`)
-  write(paths.config, `${JSON.stringify({ name: options.name ?? projectName(root) }, null, 2)}\n`, root)
+  const config = {
+    name: options.name ?? projectName(root),
+    ...(options.framework ? { framework: options.framework } : {}),
+  }
+  write(paths.config, `${JSON.stringify(config, null, 2)}\n`, root)
   fs.mkdirSync(paths.canvases, { recursive: true })
   if (options.gitignore) {
     const result = ensureGitignored(root)
@@ -64,8 +97,20 @@ export function runSystemInit(root: string, options: { name?: string; empty: boo
   print(`Scaffolding the design system in ${path.relative(root, paths.system)}`)
   write(path.join(paths.system, 'system.json'), `${JSON.stringify({ name }, null, 2)}\n`, root)
   write(path.join(paths.system, 'tokens.css'), TOKENS_CSS, root)
-  if (!options.empty) {
-    write(path.join(paths.system, 'guidelines', '01-overview.md'), OVERVIEW_MD, root)
+  if (options.empty) return
+  write(path.join(paths.system, 'guidelines', '01-overview.md'), OVERVIEW_MD, root)
+  // The system's components are written in the project's stack (design.json `framework`).
+  const framework = configuredFramework(paths.config)
+  if (framework === 'vue') {
+    for (const [name, component, specimen] of [
+      ['Button', BUTTON_VUE, BUTTON_SPECIMEN_VUE],
+      ['Input', INPUT_VUE, INPUT_SPECIMEN_VUE],
+      ['Card', CARD_VUE, CARD_SPECIMEN_VUE],
+    ] as const) {
+      write(path.join(paths.system, 'components', `${name}.vue`), component, root)
+      write(path.join(paths.system, 'specimens', `${name}.vue`), specimen, root)
+    }
+  } else if (framework === 'react') {
     write(path.join(paths.system, 'components', 'button.tsx'), BUTTON_TSX, root)
     write(path.join(paths.system, 'specimens', 'button.tsx'), BUTTON_SPECIMEN_TSX, root)
   }
@@ -85,6 +130,9 @@ export function runNew(root: string, id: string, options: { title?: string; empt
       root,
     )
     fs.mkdirSync(path.join(dir, 'screens'), { recursive: true })
+  } else if (configuredFramework(paths.config) === 'vue') {
+    write(path.join(dir, 'canvas.json'), canvasJson(title, 'screens/Main.vue'), root)
+    write(path.join(dir, 'screens', 'Main.vue'), mainScreenVue(id), root)
   } else {
     write(path.join(dir, 'canvas.json'), canvasJson(title), root)
     write(path.join(dir, 'screens', 'Main.tsx'), mainScreen(id), root)

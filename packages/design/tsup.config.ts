@@ -15,14 +15,15 @@ export default defineConfig([
   },
   {
     // Served to the browser from the package, so it keeps bare imports for the dev server to resolve.
-    entry: { 'runtime/index': 'src/runtime/index.tsx' },
+    // `runtime/vue` is the same runtime for Vue projects; one of the two loads per project.
+    entry: { 'runtime/index': 'src/runtime/index.tsx', 'runtime/vue': 'src/runtime/vue.ts' },
     format: 'esm',
     platform: 'browser',
     target: 'es2022',
     outDir: 'dist',
     clean: false,
     splitting: false,
-    external: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'modern-screenshot'],
+    external: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'vue', 'modern-screenshot'],
     esbuildOptions(options) {
       options.jsx = 'automatic'
     },

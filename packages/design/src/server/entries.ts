@@ -104,7 +104,8 @@ export class Entries {
         `import { hmr, mount } from '@design/runtime'`,
         `import * as screen from ${JSON.stringify(importPath(dir, source.file))}`,
         '',
-        `const Screen = screen.default ?? Object.values(screen).find((value) => typeof value === 'function')`,
+        // A React screen is a function; a Vue SFC is an object with `render` or `setup`.
+        `const Screen = screen.default ?? Object.values(screen).find((value) => typeof value === 'function' || (value && typeof value === 'object' && ('render' in value || 'setup' in value)))`,
         'if (!Screen) throw new Error(' +
           JSON.stringify(`${path.basename(source.file)} has no component to render: export one as default`) +
           ')',

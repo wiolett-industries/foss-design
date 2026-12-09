@@ -16,6 +16,7 @@ import { type DesignPaths, isInside, relToDesign, relToRoot } from './paths'
 import {
   CanvasSchema,
   describeZodError,
+  type Framework,
   ID_PATTERN,
   type ItemInput,
   ItemSchema,
@@ -30,8 +31,30 @@ export interface ResolvedCanvas {
   screens: ScreenSource[]
 }
 
-const MODULE_EXT = new Set(['.tsx', '.jsx', '.ts', '.js', '.mjs'])
 const HTML_EXT = new Set(['.html', '.htm'])
+
+/** Screen files each stack renders as modules; `.html` screens work in every stack. */
+export const MODULE_EXT: Record<Exclude<Framework, 'astro'>, Set<string>> = {
+  react: new Set(['.tsx', '.jsx', '.ts', '.js', '.mjs']),
+  vue: new Set(['.vue']),
+  html: new Set(),
+}
+
+/** What the error for a file of the wrong kind suggests. */
+export function screenKinds(framework: Exclude<Framework, 'astro'>): string {
+  return framework === 'react' ? '.tsx, .jsx or .html' : framework === 'vue' ? '.vue or .html' : '.html'
+}
+
+/** Why `ext` is no screen in a `framework` project, naming the stack it belongs to. */
+export function screenExtProblem(src: string, ext: string, framework: Exclude<Framework, 'astro'>): string {
+  const other = (Object.keys(MODULE_EXT) as (keyof typeof MODULE_EXT)[]).find(
+    (name) => name !== framework && MODULE_EXT[name].has(ext),
+  )
+  const kinds = screenKinds(framework)
+  return other
+    ? `"${src}" is a ${other} screen, but this project is "${framework}" (design.json "framework"): one project, one stack; use ${kinds}`
+    : `"${src}" is not a screen: use ${kinds}`
+}
 
 export function listCanvasIds(paths: DesignPaths): string[] {
   if (!fs.existsSync(paths.canvases)) return []
@@ -57,6 +80,7 @@ export function loadCanvas(
   canvasId: string,
   urls: UrlScheme,
   snapshots: SnapshotLookup | null,
+  framework: Exclude<Framework, 'astro'> = 'react',
 ): ResolvedCanvas {
   const dir = path.join(paths.canvases, canvasId)
   const file = path.join(dir, 'canvas.json')
@@ -129,9 +153,9 @@ export function loadCanvas(
     if (item.type === 'screen') {
       const abs = path.resolve(dir, item.src)
       const ext = path.extname(abs).toLowerCase()
-      const format = HTML_EXT.has(ext) ? 'html' : MODULE_EXT.has(ext) ? 'module' : null
+      const format = HTML_EXT.has(ext) ? 'html' : MODULE_EXT[framework].has(ext) ? 'module' : null
       if (!format) {
-        report('error', `"${item.src}" is not a screen: use .tsx, .jsx or .html`, `${at}.src`)
+        report('error', screenExtProblem(item.src, ext, framework), `${at}.src`)
         return null
       }
       if (!isInside(paths.design, abs)) report('warning', `"${item.src}" is outside .design`, `${at}.src`)
