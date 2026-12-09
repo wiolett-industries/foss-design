@@ -6,6 +6,9 @@ const id = z
   .string()
   .regex(/^[a-z0-9][a-z0-9_-]*$/i, 'use letters, digits, "-" and "_", starting with a letter or digit')
 const theme = z.enum(['light', 'dark'])
+/** The stacks a project can be written in (design.json `framework`). */
+export const FRAMEWORKS = ['react', 'vue', 'astro', 'html'] as const
+export type Framework = (typeof FRAMEWORKS)[number]
 /** The app URL(s) a screen stands for; links to them open it. */
 const route = z.union([z.string(), z.array(z.string()).min(1)]).superRefine((value, ctx) => {
   for (const pattern of Array.isArray(value) ? value : [value]) {
@@ -24,6 +27,12 @@ const size = {
 export const DesignConfigSchema = z.strictObject({
   $schema: z.string().optional(),
   name: z.string().min(1).optional(),
+  /**
+   * The stack screens and the system's components are written in, for the whole project:
+   * `react` (the default), `vue`, `html`. One project, one stack: screens of another one are errors.
+   * `astro` is reserved and not supported yet.
+   */
+  framework: z.enum(FRAMEWORKS).optional(),
   /** Import aliases for screens, relative to the project root: `{ "@/": "src/" }`. */
   alias: z.record(z.string(), z.string()).optional(),
   /** Extra folders Tailwind scans for class names, relative to the project root. */

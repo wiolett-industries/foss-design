@@ -14,7 +14,7 @@ import { runMerge } from './commands/merge'
 import { runPage, runPages } from './commands/pages'
 import { runPreview, runPreviews, runStop, runStopAll } from './commands/preview'
 import { runRename } from './commands/rename'
-import { runInit, runNew, runSystemInit } from './commands/scaffold'
+import { parseFramework, runInit, runNew, runSystemInit } from './commands/scaffold'
 import { runShot } from './commands/shot'
 import { runSnapshots } from './commands/snapshots'
 import { runStatus } from './commands/status'
@@ -26,7 +26,8 @@ const HELP = `${bold('foss-design')} ${dim(`v${packageVersion()}`)} — design c
 ${bold('Usage')}  design <command> [options]
 
 ${bold('Project')}
-  init [--name <name>] [--no-gitignore]      Create .design and add it to .gitignore
+  init [--name <name>] [--no-gitignore]      Create .design and add it to .gitignore;
+       [--framework react|vue|html]          the stack screens and components are written in (react)
   system init [--name <name>] [--empty]      Scaffold .design/system: tokens, a guideline, a component
   new <canvas> [--title <title>] [--empty]   Scaffold .design/canvas/<canvas>
   icon [<file>] [--remove]                   Show, set or remove the project icon: an SVG, PNG or WebP of
@@ -158,6 +159,7 @@ async function main(argv: string[]) {
     options: {
       root: { type: 'string' },
       name: { type: 'string' },
+      framework: { type: 'string' },
       title: { type: 'string' },
       canvas: { type: 'string' },
       remove: { type: 'boolean' },
@@ -207,6 +209,7 @@ async function main(argv: string[]) {
       return runInit(values.root ? path.resolve(values.root) : process.cwd(), {
         name: values.name,
         gitignore: !values['no-gitignore'],
+        framework: parseFramework(values.framework),
       })
     case 'system': {
       if (rest[0] !== 'init') throw new CliError('Usage: design system init [--name <name>] [--empty]')

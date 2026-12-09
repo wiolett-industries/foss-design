@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { AssetDoc, ComponentDoc, GuidelineDoc, Issue, SystemDoc, SystemSummary } from '../shared/types'
 import { DESIGN_DIR, type DesignPaths, isInside, relToDesign, relToRoot } from './paths'
-import { describeZodError, type SystemConfig, SystemConfigSchema } from './schema'
+import { describeZodError, type Framework, type SystemConfig, SystemConfigSchema } from './schema'
 import type { ScreenSource, UrlScheme } from './sources'
 import { firstHeading, parseDocTags, parseFrontmatter, slugify, titleize } from './text'
 import { parseTokens, readStylesheets } from './tokens'
@@ -20,7 +20,12 @@ export interface ResolvedSystem {
   specimens: ScreenSource[]
 }
 
-const SPECIMEN_EXT = new Set(['.tsx', '.jsx', '.html'])
+/** Specimen files per stack; `.html` specimens work in every one. */
+const SPECIMEN_EXT: Record<Exclude<Framework, 'astro'>, Set<string>> = {
+  react: new Set(['.tsx', '.jsx', '.html']),
+  vue: new Set(['.vue', '.html']),
+  html: new Set(['.html']),
+}
 const COMPONENT_EXT = ['.tsx', '.jsx', '.ts', '.js', '.vue', '.svelte', '.html']
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg', '.ico'])
 const FONT_EXT = new Set(['.woff', '.woff2', '.ttf', '.otf'])
@@ -73,7 +78,11 @@ function guessSources(componentsDir: string, stem: string): string[] {
   return []
 }
 
-export function loadSystem(paths: DesignPaths, urls: UrlScheme): ResolvedSystem | null {
+export function loadSystem(
+  paths: DesignPaths,
+  urls: UrlScheme,
+  framework: Exclude<Framework, 'astro'> = 'react',
+): ResolvedSystem | null {
   if (!fs.existsSync(paths.system)) return null
   const issues: Issue[] = []
   const configFile = path.join(paths.system, 'system.json')
@@ -115,7 +124,18 @@ export function loadSystem(paths: DesignPaths, urls: UrlScheme): ResolvedSystem 
   const usedIds = new Set<string>()
   for (const file of listFiles(specimensDir)) {
     const ext = path.extname(file).toLowerCase()
-    if (!SPECIMEN_EXT.has(ext)) continue
+    if (!SPECIMEN_EXT[framework].has(ext)) {
+      const other = (Object.keys(SPECIMEN_EXT) as (keyof typeof SPECIMEN_EXT)[]).find(
+        (name) => name !== framework && SPECIMEN_EXT[name].has(ext),
+      )
+      if (other)
+        report(
+          'error',
+          file,
+          `a ${other} specimen in a "${framework}" project (design.json "framework"): one project, one stack`,
+        )
+      continue
+    }
     const stem = path.basename(file, ext)
     let id = slugify(stem)
     if (usedIds.has(id)) id = `${id}-${usedIds.size + 1}`

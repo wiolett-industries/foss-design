@@ -36,6 +36,7 @@
   ],
   "exports": {
     "./runtime": "./dist/runtime/index.js",
+    "./runtime/vue": "./dist/runtime/vue.js",
     "./viewer": {
       "types": "./dist/viewer-lib/index.d.ts",
       "import": "./dist/viewer-lib/index.js"
@@ -59,6 +60,7 @@
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "@vitejs/plugin-vue": "^6.1.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.48.0",
     "modern-screenshot": "^4.7.0",
@@ -72,6 +74,7 @@
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.3",
     "vite": "^8.3.1",
+    "vue": "^3.5.47",
     "ws": "^8.22.0",
     "zod": "^4.6.5"
   },

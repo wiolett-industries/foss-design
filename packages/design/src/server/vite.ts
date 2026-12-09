@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import vue from '@vitejs/plugin-vue'
 import { type Alias, type InlineConfig, loadConfigFromFile, type Plugin, type PluginOption } from 'vite'
 import { type DesignPaths, PKG } from '../core/paths'
 import type { DesignProject } from '../core/project'
@@ -17,7 +18,11 @@ export function aliases(project: DesignProject): Alias[] {
   const list: Alias[] = [
     // A bare import, so the dev server pre-bundles the runtime with React wherever the package is installed.
     // `foss-design-cli` is this CLI's own copy (links.ts); `foss-design` may be the app's.
-    { find: /^@design\/runtime$/, replacement: 'foss-design-cli/runtime' },
+    // A Vue project gets the Vue runtime under the same name: same API, `mount` and `useTheme` for Vue.
+    {
+      find: /^@design\/runtime$/,
+      replacement: project.framework() === 'vue' ? 'foss-design-cli/runtime/vue' : 'foss-design-cli/runtime',
+    },
     { find: /^@system\//, replacement: `${toPosix(paths.system)}/` },
   ]
   for (const [key, target] of Object.entries(project.config().config.alias ?? {})) {
@@ -86,7 +91,9 @@ export function dropStaleDepCache(paths: DesignPaths, appDir: string | null = nu
   const stamp = path.join(paths.cache, 'vite-runtime')
   let runtime = ''
   try {
-    runtime = createHash('sha256').update(fs.readFileSync(PKG.runtime)).digest('hex')
+    const hash = createHash('sha256').update(fs.readFileSync(PKG.runtime))
+    if (fs.existsSync(PKG.vueRuntime)) hash.update(fs.readFileSync(PKG.vueRuntime))
+    runtime = hash.digest('hex')
   } catch {}
   if (appDir) runtime += ` ${appDir}`
   runtime += ` ${installStamp(paths, appDir)}`
@@ -109,7 +116,7 @@ const VITE_CONFIGS = [
   'vite.config.cjs',
 ]
 /** Plugins screens have from foss-design already. */
-const OWN_PLUGIN = /^(?:vite:react|@tailwindcss\/vite)/
+const OWN_PLUGIN = /^(?:vite:react|vite:vue|@tailwindcss\/vite)/
 
 /** The app's Vite config: in design.json `app`, else in the project root. */
 export function appViteConfig(project: DesignProject): string | null {
@@ -187,6 +194,9 @@ export async function appPlugins(
 /** What the dev server and the static build share; `extra` are the app's plugins from `appPlugins`. */
 export function baseConfig(project: DesignProject, extra: Plugin[] = []): InlineConfig {
   const { paths } = project
+  // One stack per project (design.json `framework`): its compiler, and nothing for the others.
+  const framework = project.framework()
+  const stack: PluginOption[] = framework === 'vue' ? [vue()] : framework === 'react' ? [react()] : []
   return {
     configFile: false,
     // The app's `.env`, `.env.local` and `.env.<mode>` files, as its own dev server and build read
@@ -202,13 +212,13 @@ export function baseConfig(project: DesignProject, extra: Plugin[] = []): Inline
     resolve: {
       alias: aliases(project),
       // One React for screens, the runtime and project components: resolved from `.design`.
-      dedupe: ['react', 'react-dom'],
+      dedupe: framework === 'vue' ? ['vue'] : ['react', 'react-dom'],
     },
     // No PostCSS config is looked up (Vite would search from `.design` upward and load it in Node):
     // screens get Tailwind from the plugin, and the app's own config is for the app's build.
     css: { postcss: {} },
     // Pulled code runs in the browser only: the guard refuses stylesheets that would load code from
     // `.design` in Node (Tailwind's `@plugin` and `@config`), before Tailwind reads them.
-    plugins: [react(), designCodeGuard(paths.design), ...extra, tailwindcss()],
+    plugins: [...stack, designCodeGuard(paths.design), ...extra, tailwindcss()],
   }
 }

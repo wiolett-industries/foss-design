@@ -5,7 +5,7 @@ import { listCanvasIds, loadCanvas, type ResolvedCanvas, summarize } from './can
 import { iconFile, iconProblem } from './icon'
 import { type DesignPaths, isInside, packageVersion, relToDesign, relToRoot } from './paths'
 import { publicFiles } from './public'
-import { type DesignConfig, DesignConfigSchema, describeZodError } from './schema'
+import { type DesignConfig, DesignConfigSchema, describeZodError, type Framework } from './schema'
 import type { ScreenSource, SnapshotLookup, UrlScheme } from './sources'
 import { loadSystem, type ResolvedSystem, SYSTEM_CANVAS, summarizeSystem } from './system'
 
@@ -71,8 +71,23 @@ export class DesignProject {
         config = { ...config, public: undefined }
       }
     }
+    if (config.framework === 'astro') {
+      issues.push({
+        severity: 'error',
+        file: relToRoot(this.paths, file),
+        at: 'framework',
+        message: '"astro" is not supported yet; use "react", "vue" or "html"',
+      })
+      config = { ...config, framework: undefined }
+    }
     this.configCache = { config, issues }
     return this.configCache
+  }
+
+  /** The project's stack (design.json `framework`), `react` when it names none. */
+  framework(): Exclude<Framework, 'astro'> {
+    const configured = this.config().config.framework
+    return configured === undefined || configured === 'astro' ? 'react' : configured
   }
 
   /** The app package from design.json `app`, when it is usable. */
@@ -119,7 +134,7 @@ export class DesignProject {
   }
 
   system(): ResolvedSystem | null {
-    if (this.systemCache === undefined) this.systemCache = loadSystem(this.paths, this.urls)
+    if (this.systemCache === undefined) this.systemCache = loadSystem(this.paths, this.urls, this.framework())
     return this.systemCache
   }
 
@@ -131,7 +146,7 @@ export class DesignProject {
     const cached = this.canvasCache.get(id)
     if (cached) return cached
     if (!fs.existsSync(path.join(this.paths.canvases, id))) return null
-    const canvas = loadCanvas(this.paths, id, this.urls, this.snapshots)
+    const canvas = loadCanvas(this.paths, id, this.urls, this.snapshots, this.framework())
     this.canvasCache.set(id, canvas)
     return canvas
   }

@@ -150,10 +150,38 @@ function fiberName(fiber: Fiber): string | null {
   return null
 }
 
+/** A Vue component instance as dev builds hang it on the elements it renders. */
+interface VueInstance {
+  type?: { name?: string; __name?: string; __file?: string }
+  parent?: VueInstance | null
+}
+
+const HIDDEN_VUE = new Set(['DesignScreenBoundary', 'Transition', 'TransitionGroup', 'KeepAlive', 'Suspense'])
+
+/** Vue's counterpart of the fiber walk: `__vueParentComponent` and the SFC's `__file` (dev builds). */
+function vueComponentOf(el: Element): ElementInfo['component'] {
+  const instance = (el as unknown as { __vueParentComponent?: VueInstance }).__vueParentComponent
+  if (!instance) return undefined
+  const owners: string[] = []
+  let file: string | undefined
+  for (let node: VueInstance | null | undefined = instance; node && owners.length < 5; node = node.parent) {
+    const type = node.type
+    const name = type?.name || type?.__name || (type?.__file ? fileStemOf(type.__file) : '')
+    if (name && !HIDDEN_VUE.has(name) && owners.at(-1) !== name) owners.push(name)
+    if (!file && type?.__file) {
+      const match = /(?:^|\/)\.design\/(.+\.vue)$/.exec(type.__file)
+      if (match && !/node_modules/.test(match[1]!)) file = `.design/${match[1]}`
+    }
+  }
+  return owners.length || file ? { owners, file } : undefined
+}
+
+const fileStemOf = (file: string) => (file.split('/').pop() ?? '').replace(/\.vue$/, '')
+
 /** Components that rendered this element, nearest first, and the file its JSX came from (dev builds). */
 function componentOf(el: Element): ElementInfo['component'] {
   const fiber = fiberOf(el)
-  if (!fiber) return undefined
+  if (!fiber) return vueComponentOf(el)
   const owners: string[] = []
   let owner = fiber._debugOwner ?? null
   while (owner && owners.length < 5) {
@@ -170,7 +198,7 @@ function componentOf(el: Element): ElementInfo['component'] {
   let file: string | undefined
   const stack = fiber._debugStack?.stack ?? ''
   for (const line of stack.split('\n')) {
-    const match = /\/_fs\/([^?:)\s]+\.(?:tsx|jsx|ts|js|mjs|html))/.exec(line)
+    const match = /\/_fs\/([^?:)\s]+\.(?:tsx|jsx|ts|js|mjs|vue|html))/.exec(line)
     if (!match || /node_modules|(^|\/)\.cache\/|@fs\//.test(match[1]!)) continue
     file = `.design/${decodeURIComponent(match[1]!)}`
     break

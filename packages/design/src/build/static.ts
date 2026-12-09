@@ -46,7 +46,7 @@ export type ModuleMap = Record<string, string[]>
 
 const THEMES: Theme[] = ['light', 'dark']
 /** What HTML screens keep next to them in the site: data files, images, plain scripts. Sources are bundled instead. */
-const SOURCE_EXT = new Set(['.ts', '.tsx', '.jsx', '.mts', '.cts', '.html', '.htm', '.md', '.map'])
+const SOURCE_EXT = new Set(['.ts', '.tsx', '.jsx', '.vue', '.mts', '.cts', '.html', '.htm', '.md', '.map'])
 /** Tags whose `src`/`href` Vite bundles; plain `<script src>` is left for the copied siblings. */
 const BUNDLED_REF = /<(script|link|img|source|video|audio|image|use|input)\b[^>]*>/gi
 

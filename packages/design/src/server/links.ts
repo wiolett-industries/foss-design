@@ -3,7 +3,15 @@ import path from 'node:path'
 import { type DesignPaths, PKG_ROOT } from '../core/paths'
 
 /** Packages screens can import in any project; the project's own copy wins when it has one. */
-export const SHIPPED_PACKAGES = ['react', 'react-dom', 'motion', 'lucide-react', 'clsx', 'tailwind-merge'] as const
+export const SHIPPED_PACKAGES = [
+  'react',
+  'react-dom',
+  'vue',
+  'motion',
+  'lucide-react',
+  'clsx',
+  'tailwind-merge',
+] as const
 
 /** The folder of package `name` visible from `fromDir`, walking up like Node does. */
 export function findPackageDir(fromDir: string, name: string, skip?: string): string | null {
