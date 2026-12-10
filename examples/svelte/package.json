@@ -1,0 +1,12 @@
+{
+  "name": "foss-design-example-svelte",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "svelte": "^5.46.4"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.0",
+    "vite": "^8.0.0"
+  }
+}

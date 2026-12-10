@@ -1,0 +1,8 @@
+---
+interface Props {
+  kind?: 'primary' | 'secondary'
+}
+const { kind = 'primary' } = Astro.props
+---
+
+<button type="button" class:list={['button', kind === 'secondary' && 'secondary']}><slot /></button>

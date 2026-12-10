@@ -150,10 +150,79 @@ function fiberName(fiber: Fiber): string | null {
   return null
 }
 
-/** Components that rendered this element, nearest first, and the file its JSX came from (dev builds). */
+/** A source path as the inspector shows it: from `.design/` on, when the file is in it. */
+function designFile(file: string | undefined): string | undefined {
+  if (!file) return undefined
+  const clean = file.split('?')[0]!.replace(/\\/g, '/')
+  // Absolute (Vue), or relative to the project root (Svelte).
+  const at = `/${clean}`.lastIndexOf('/.design/')
+  return at >= 0 && !clean.includes('node_modules') ? clean.slice(at) : undefined
+}
+
+const baseName = (file: string) =>
+  file
+    .split('/')
+    .pop()!
+    .replace(/\.[^.]+$/, '')
+
+interface VueInstance {
+  type?: { __name?: string; name?: string; __file?: string }
+  parent?: VueInstance | null
+}
+
+/** Vue (dev builds): the component instance the element belongs to, and its parents. */
+function vueComponentOf(el: Element): ElementInfo['component'] {
+  let instance = (el as unknown as { __vueParentComponent?: VueInstance }).__vueParentComponent ?? null
+  if (!instance) return undefined
+  const file = designFile(instance.type?.__file)
+  const owners: string[] = []
+  while (instance && owners.length < 5) {
+    const type = instance.type
+    const name = type?.__name || type?.name || (type?.__file ? baseName(type.__file) : '')
+    if (name && owners.at(-1) !== name) owners.push(name)
+    instance = instance.parent ?? null
+  }
+  return owners.length || file ? { owners, file } : undefined
+}
+
+interface SvelteMeta {
+  loc?: { file?: string }
+  parent?: { file?: string; parent?: SvelteMeta['parent'] } | null
+}
+
+/** Svelte (dev builds): the file the element is written in, and the components around it. */
+function svelteComponentOf(el: Element): ElementInfo['component'] {
+  const meta = (el as unknown as { __svelte_meta?: SvelteMeta }).__svelte_meta
+  if (!meta?.loc?.file) return undefined
+  const owners = [baseName(meta.loc.file)]
+  for (let parent = meta.parent; parent && owners.length < 5; parent = parent.parent) {
+    const name = parent.file ? baseName(parent.file) : ''
+    if (name && owners.at(-1) !== name) owners.push(name)
+  }
+  return { owners, file: designFile(meta.loc.file) }
+}
+
+type AngularDebug = { getOwningComponent?: (el: Element) => object | null; getHostElement?: (c: object) => Element }
+
+/** Angular (dev mode): the components that own the element, through Angular's debugging API. */
+function angularComponentOf(el: Element): ElementInfo['component'] {
+  const ng = (window as unknown as { ng?: AngularDebug }).ng
+  if (!ng?.getOwningComponent) return undefined
+  const owners: string[] = []
+  let component = ng.getOwningComponent(el)
+  while (component && owners.length < 5) {
+    const name = component.constructor?.name?.replace(/^_+/, '')
+    if (name && owners.at(-1) !== name) owners.push(name)
+    const host = ng.getHostElement?.(component)
+    component = host?.parentElement ? ng.getOwningComponent(host.parentElement) : null
+  }
+  return owners.length ? { owners } : undefined
+}
+
+/** Components that rendered this element, nearest first, and the file its markup came from (dev builds). */
 function componentOf(el: Element): ElementInfo['component'] {
   const fiber = fiberOf(el)
-  if (!fiber) return undefined
+  if (!fiber) return vueComponentOf(el) ?? svelteComponentOf(el) ?? angularComponentOf(el)
   const owners: string[] = []
   let owner = fiber._debugOwner ?? null
   while (owner && owners.length < 5) {

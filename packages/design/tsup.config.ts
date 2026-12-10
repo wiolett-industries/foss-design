@@ -14,20 +14,38 @@ export default defineConfig([
     banner: { js: '#!/usr/bin/env node' },
   },
   {
-    // Served to the browser from the package, so it keeps bare imports for the dev server to resolve.
-    entry: { 'runtime/index': 'src/runtime/index.tsx' },
+    // Served to the browser from the package as it is (not pre-bundled), so its bare imports resolve
+    // like a screen's: the adapters mount with the project's own framework, which is never bundled
+    // here. One shared chunk holds the core, so every adapter talks to the same frame state.
+    entry: {
+      index: 'src/runtime/index.ts',
+      react: 'src/runtime/react.ts',
+      preact: 'src/runtime/preact.ts',
+      solid: 'src/runtime/solid.ts',
+      vue: 'src/runtime/vue.ts',
+      svelte: 'src/runtime/svelte.ts',
+      angular: 'src/runtime/angular.ts',
+      vanilla: 'src/runtime/vanilla.ts',
+    },
     format: 'esm',
     platform: 'browser',
     target: 'es2022',
-    outDir: 'dist',
+    outDir: 'dist/runtime',
     clean: false,
-    splitting: false,
-    external: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'modern-screenshot'],
-    esbuildOptions(options) {
-      options.jsx = 'automatic'
-    },
+    splitting: true,
+    external: [
+      /^react($|\/)/,
+      /^react-dom($|\/)/,
+      /^preact($|\/)/,
+      /^solid-js($|\/)/,
+      'vue',
+      /^svelte($|\/)/,
+      /^@angular\//,
+      'modern-screenshot',
+    ],
     async onSuccess() {
       fs.copyFileSync('src/runtime/base.css', 'dist/runtime/base.css')
+      fs.copyFileSync('src/runtime/plain.css', 'dist/runtime/plain.css')
     },
   },
   {

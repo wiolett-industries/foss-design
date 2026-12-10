@@ -12,6 +12,7 @@ import type {
   Issue,
   Theme,
 } from '../shared/types'
+import { MODULE_EXTENSIONS } from './framework'
 import { type DesignPaths, isInside, relToDesign, relToRoot } from './paths'
 import {
   CanvasSchema,
@@ -30,7 +31,7 @@ export interface ResolvedCanvas {
   screens: ScreenSource[]
 }
 
-const MODULE_EXT = new Set(['.tsx', '.jsx', '.ts', '.js', '.mjs'])
+const MODULE_EXT = new Set(MODULE_EXTENSIONS)
 const HTML_EXT = new Set(['.html', '.htm'])
 
 export function listCanvasIds(paths: DesignPaths): string[] {
@@ -131,7 +132,11 @@ export function loadCanvas(
       const ext = path.extname(abs).toLowerCase()
       const format = HTML_EXT.has(ext) ? 'html' : MODULE_EXT.has(ext) ? 'module' : null
       if (!format) {
-        report('error', `"${item.src}" is not a screen: use .tsx, .jsx or .html`, `${at}.src`)
+        report(
+          'error',
+          `"${item.src}" is not a screen: use a component of the project's framework (.tsx, .jsx, .vue, .svelte, .astro, .ts) or .html`,
+          `${at}.src`,
+        )
         return null
       }
       if (!isInside(paths.design, abs)) report('warning', `"${item.src}" is outside .design`, `${at}.src`)
@@ -355,7 +360,7 @@ export function legacyGoLines(file: string): number[] {
   return calls.length ? [...new Set(calls)] : [lineOf(imported.index)]
 }
 
-const CODE_FILE = /\.(?:[cm]?[jt]sx?|html?)$/i
+const CODE_FILE = /\.(?:[cm]?[jt]sx?|html?|vue|svelte|astro)$/i
 
 /**
  * The canvas's screens and every script or page in its folder: a screen can reach `go()`

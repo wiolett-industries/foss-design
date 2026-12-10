@@ -70,6 +70,8 @@ export const PKG = {
   runtime: path.join(PKG_ROOT, 'dist', 'runtime', 'index.js'),
   pageRuntime: path.join(PKG_ROOT, 'dist', 'runtime', 'page.js'),
   baseCss: path.join(PKG_ROOT, 'dist', 'runtime', 'base.css'),
+  /** The base stylesheet for screens without Tailwind: plain CSS. */
+  plainCss: path.join(PKG_ROOT, 'dist', 'runtime', 'plain.css'),
   viewer: path.join(PKG_ROOT, 'dist', 'viewer'),
   cli: path.join(PKG_ROOT, 'dist', 'cli.js'),
 }

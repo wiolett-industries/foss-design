@@ -5,12 +5,12 @@ description: Create, extract, or update a design system with foss-design - desig
 
 # Building Design Systems
 
-A foss-design system lives in `.design/system/` and does two jobs at once: it is the **source of truth every canvas screen is styled with** (tokens become Tailwind v4 utilities, components are imported with `@system/components/...`), and it is a **browsable style guide** in the local viewer at `/system` (colors, typography, spacing and shape, motion, components with live specimens, guidelines, assets).
+A foss-design system lives in `.design/system/` and does two jobs at once: it is the **source of truth every canvas screen is styled with** (tokens are CSS variables in every screen, and Tailwind v4 utilities in a project with Tailwind; components, in the project's own framework, are imported with `@system/components/...`), and it is a **browsable style guide** in the local viewer at `/system` (colors, typography, spacing and shape, motion, components with live specimens, guidelines, assets).
 
 ```
 .design/system/
   system.json          name, description, web fonts, optional custom stylesheet
-  tokens.css           CSS variables: light, dark, and the @theme mapping to Tailwind
+  tokens.css           CSS variables: light, dark (and the @theme mapping, with Tailwind)
   components/          real components screens import (@system/components/button)
   specimens/           one page per component, showing every variant and state
   guidelines/          Markdown pages: principles, voice, layout, patterns
@@ -37,10 +37,10 @@ command -v design >/dev/null && D=design || D="npx -y foss-design"
    - Fonts: the families, weights and where they load from (`@fontsource`, Google Fonts, local files).
    - Components: the shared primitives (`components/ui`, `packages/ui`, `src/ui`): buttons, inputs, selects, menus, dialogs, tabs, tables, badges, cards, navigation.
    Say in one line what you mirrored ("from `apps/web/src/styles.css` and `src/ui/*`: IBM Plex, amber action color, 6/8/10 px radii, 32 px controls").
-3. **Write `tokens.css`.** Semantic variables in `:root`, dark overrides in `:root[data-theme="dark"]`, and an `@theme inline` block mapping them to Tailwind namespaces (`--color-*`, `--font-*`, `--text-*`, `--radius-*`, `--shadow-*`, `--ease-*`…). Group them with `/* @group Name */` comments and describe non-obvious tokens with a comment on the line above. Conventions: [System format](references/system-format.md#tokenscss).
-4. **Fonts.** Google Fonts or other hosted stylesheets go in `system.json` `fonts`; self-hosted families are `@font-face` rules in `tokens.css` with files in `assets/fonts/`. Map families to `--font-sans`, `--font-mono`, `--font-display` in `@theme`.
-5. **Components.** Port each shared primitive into `components/` as a React component styled with the token utilities, keeping its real anatomy, sizes and states (hover, focus, disabled, loading, error). Port from the source, not from memory. Navigation components (nav items, tabs, breadcrumbs, links, menu items) take an `href` per item, as in the app, so canvas screens link to each other through screen routes. When screens should use the project's actual components instead, alias the project folder in `.design/design.json` (see [System format](references/system-format.md#reusing-the-app-directly)) and document them through specimens that import them.
-6. **Specimens.** One file per component in `specimens/`, opening with a doc comment (`@title`, `@group`, `@description`, `@source`) and rendering every variant, size and state side by side with realistic labels. They are the component pages of the viewer.
+3. **Write `tokens.css`.** Semantic variables in `:root`, dark overrides in `:root[data-theme="dark"]`, named by kind (`--font-*`, `--text-*` with `--text-*--line-height`, `--radius-*`, `--shadow-*`, `--ease-*`…). In a project with Tailwind, put the type, shape and motion scales in an `@theme inline` block that also maps the colors (`--color-ink: var(--ink)`), so they become utilities; without Tailwind they stay in `:root`. Group them with `/* @group Name */` comments and describe non-obvious tokens with a comment on the line above. Conventions: [System format](references/system-format.md#tokenscss).
+4. **Fonts.** Google Fonts or other hosted stylesheets go in `system.json` `fonts`; self-hosted families are `@font-face` rules in `tokens.css` with files in `assets/fonts/`. Map families to `--font-sans`, `--font-mono`, `--font-display` (in `@theme` with Tailwind).
+5. **Components.** Port each shared primitive into `components/` as a component in the project's framework (`.tsx` for React, Preact and Solid, `.vue`, `.svelte`, an Angular standalone component, `.astro`), styled the way the project styles (its CSS files, component `<style>` blocks, CSS modules, Tailwind classes where it uses Tailwind) over the tokens, keeping its real anatomy, sizes and states (hover, focus, disabled, loading, error). Port from the source, not from memory. Navigation components (nav items, tabs, breadcrumbs, links, menu items) take an `href` per item, as in the app, so canvas screens link to each other through screen routes. When screens should use the project's actual components instead, alias the project folder in `.design/design.json` (see [System format](references/system-format.md#reusing-the-app-directly)) and document them through specimens that import them.
+6. **Specimens.** One file per component in `specimens/`, in the same framework (or `.html`), opening with a doc comment (`@title`, `@group`, `@description`, `@source`) and rendering every variant, size and state side by side with realistic labels. They are the component pages of the viewer.
 7. **Guidelines.** Short Markdown pages in `guidelines/`: overview and principles, voice and copy rules, layout and density, patterns (forms, empty states, errors). Number file names (`01-overview.md`) to order them. Write what the product actually does, not generic advice.
 8. **Verify.** `$D check --render` validates `system.json`, the canvases, and loads every specimen in Chrome for runtime errors. To look at specimens yourself, run `$D shot @system` (every specimen and the typography page) or `$D shot @system/<component>`, add `--theme dark`, and read the PNGs. Then `$D preview` and give the user `<url>/system`.
 
@@ -55,14 +55,14 @@ When there is no product UI to mirror:
 
 ## Updating a system
 
-- Change the token, not the screens: screens use utilities, so a value change propagates to every canvas.
+- Change the token, not the screens: screens use the tokens, so a value change propagates to every canvas.
 - Renaming a token breaks the screens that use it. Search `.design/canvas` for the utility and variable name and update them in the same change.
 - Keep `components/` and specimens in step: a new variant needs its specimen row.
 - Record decisions that are not visible in the tokens (when to use the accent, how destructive actions look) in a guideline.
 
 ## Pitfalls
 
-- Do not `@import "tailwindcss"` in `tokens.css`, and do not redeclare the `dark` custom variant: foss-design imports Tailwind first and binds `dark:` to `[data-theme="dark"]` itself. The exception is a custom `stylesheet` (see the format reference), which brings its own.
+- Do not `@import "tailwindcss"` in `tokens.css`, and do not redeclare the `dark` custom variant: in a project with Tailwind, foss-design imports Tailwind first and binds `dark:` to `[data-theme="dark"]` itself; in one without, `@theme` blocks do nothing. The exception is a custom `stylesheet` (see the format reference), which brings its own.
 - Values in `@theme inline` that are `var(--x)` references to `:root` variables are what make light and dark work; a literal value in `@theme` has no dark variant unless you also override it in the dark block.
 - Only rules on `:root`, `html` or `:host` (light), and dark rules (`[data-theme="dark"]`, `.dark`, or `@media (prefers-color-scheme: dark)`) are read as tokens; variables scoped to component selectors are not listed.
 - `system.json` is strict: unknown keys are errors. `name` is required.

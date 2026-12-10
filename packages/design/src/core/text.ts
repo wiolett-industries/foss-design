@@ -51,7 +51,9 @@ export function parseFrontmatter(source: string): { data: Record<string, string>
  * A tag's value runs until the next tag; repeated tags collect every value.
  */
 export function parseDocTags(source: string): Record<string, string[]> {
-  const block = /^\s*(?:\/\*\*?([\s\S]*?)\*\/|<!--([\s\S]*?)-->)/.exec(source.replace(/^<!doctype[^>]*>\s*/i, ''))
+  // An Astro component keeps its doc comment at the top of its frontmatter.
+  const text = source.replace(/^<!doctype[^>]*>\s*/i, '').replace(/^\s*---[^\S\r\n]*\r?\n/, '')
+  const block = /^\s*(?:\/\*\*?([\s\S]*?)\*\/|<!--([\s\S]*?)-->)/.exec(text)
   const tags: Record<string, string[]> = {}
   if (!block) return tags
   const lines = (block[1] ?? block[2] ?? '').split(/\r?\n/).map((line) => line.replace(/^\s*\*?\s?/, ''))

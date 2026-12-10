@@ -1,4 +1,4 @@
-import { ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowRight, Sparkles } from './icons'
 import { motion } from 'motion/react'
 
 const dots = Array.from({ length: 18 }, (_, i) => i)

@@ -1,7 +1,7 @@
 {
   "name": "foss-design",
-  "version": "0.9.16",
-  "description": "Design canvases and design systems for coding agents: live, animated, clickable screens on an infinite canvas, served locally from a .design folder.",
+  "version": "0.10.0",
+  "description": "Design canvases and design systems for coding agents: live, clickable screens in your project's own framework (React, Vue, Svelte, Solid, Preact, Angular, Astro or plain HTML) on an infinite canvas, served locally from a .design folder.",
   "type": "module",
   "license": "MIT",
   "author": "Wiolett Industries",
@@ -35,7 +35,14 @@
     "LICENSE"
   ],
   "exports": {
-    "./runtime": "./dist/runtime/index.js",
+    "./runtime": {
+      "types": "./dist/types/runtime/index.d.ts",
+      "import": "./dist/runtime/index.js"
+    },
+    "./runtime/*": {
+      "types": "./dist/types/runtime/*.d.ts",
+      "import": "./dist/runtime/*.js"
+    },
     "./viewer": {
       "types": "./dist/viewer-lib/index.d.ts",
       "import": "./dist/viewer-lib/index.js"
@@ -48,7 +55,7 @@
   },
   "scripts": {
     "build": "pnpm build:viewer && pnpm build:viewer-lib && pnpm build:node",
-    "build:node": "tsup",
+    "build:node": "node -e \"for (const d of ['dist/runtime', 'dist/types']) require('node:fs').rmSync(d, { recursive: true, force: true })\" && tsup && tsc -p tsconfig.runtime.json",
     "build:viewer": "vite build --config viewer/vite.config.ts",
     "build:viewer-lib": "vite build --config viewer/vite.lib.config.ts && tsc -p viewer/tsconfig.lib.json && node viewer/lib-types.mjs",
     "dev": "tsup --watch",
@@ -59,17 +66,13 @@
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
-    "clsx": "^2.1.1",
-    "lucide-react": "^1.48.0",
+    "@vitejs/plugin-vue": "^6.1.1",
     "modern-screenshot": "^4.7.0",
     "motion": "^13.4.4",
     "node-diff3": "^3.2.1",
     "playwright-core": "^1.63.0",
     "postcss": "^8.5.28",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
     "sirv": "^3.0.2",
-    "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.3",
     "vite": "^8.3.1",
     "ws": "^8.22.0",
@@ -77,10 +80,18 @@
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.104.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "wouter": "^3.11.0"
   },
   "peerDependenciesMeta": {
     "@tanstack/react-query": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
       "optional": true
     },
     "wouter": {
@@ -88,6 +99,9 @@
     }
   },
   "devDependencies": {
+    "@angular/common": "^21.0.0",
+    "@angular/core": "^21.0.0",
+    "@angular/platform-browser": "^21.0.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "@radix-ui/react-dialog": "^1.1.23",
@@ -101,9 +115,16 @@
     "@types/ws": "^8.18.1",
     "marked": "^18.0.14",
     "perfect-freehand": "^1.2.3",
+    "preact": "^10.27.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "rxjs": "^7.8.0",
+    "solid-js": "^1.9.0",
     "sugar-high": "^2.5.0",
+    "svelte": "^5.46.4",
     "tsup": "^8.5.1",
     "typescript": "^7.0.2",
+    "vue": "^3.5.0",
     "wouter": "^3.11.0"
   }
 }

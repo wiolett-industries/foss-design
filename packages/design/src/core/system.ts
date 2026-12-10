@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { AssetDoc, ComponentDoc, GuidelineDoc, Issue, SystemDoc, SystemSummary } from '../shared/types'
+import { MODULE_EXTENSIONS } from './framework'
 import { DESIGN_DIR, type DesignPaths, isInside, relToDesign, relToRoot } from './paths'
 import { describeZodError, type SystemConfig, SystemConfigSchema } from './schema'
 import type { ScreenSource, UrlScheme } from './sources'
@@ -20,8 +21,8 @@ export interface ResolvedSystem {
   specimens: ScreenSource[]
 }
 
-const SPECIMEN_EXT = new Set(['.tsx', '.jsx', '.html'])
-const COMPONENT_EXT = ['.tsx', '.jsx', '.ts', '.js', '.vue', '.svelte', '.html']
+const SPECIMEN_EXT = new Set([...MODULE_EXTENSIONS, '.html'])
+const COMPONENT_EXT = [...MODULE_EXTENSIONS, '.html']
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg', '.ico'])
 const FONT_EXT = new Set(['.woff', '.woff2', '.ttf', '.otf'])
 

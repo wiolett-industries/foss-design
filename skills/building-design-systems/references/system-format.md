@@ -18,7 +18,7 @@ Everything under `.design/system/`. The viewer reads it live at `/system`; scree
 | `name` | string, required | System name in the viewer. |
 | `description` | string | One line under the name. |
 | `fonts` | array of URLs | Stylesheets every screen and specimen loads (`<link rel="stylesheet">`), such as Google Fonts. |
-| `stylesheet` | path | Replaces the default Tailwind + `tokens.css` entry; relative to the system folder. See [Reusing the app directly](#reusing-the-app-directly). |
+| `stylesheet` | path | Replaces the default entry (`tokens.css`, after Tailwind when the project has it); relative to the system folder. See [Reusing the app directly](#reusing-the-app-directly). |
 | `sample` | string | Text the typography page sets. Defaults to English and Russian pangrams. |
 | `$schema` | string | Ignored; allowed for editors. |
 
@@ -26,13 +26,13 @@ The object is strict: unknown keys are errors. Without `system.json` the system 
 
 ## tokens.css
 
-The stylesheet every screen gets, after Tailwind v4. It is plain CSS with Tailwind directives, read in three scopes:
+The stylesheet every screen gets. Without Tailwind it is plain CSS and screens use its variables (`var(--accent)`); in a project with Tailwind v4 (it depends on `tailwindcss`, or `design.json` has `"tailwind": true`) it comes after Tailwind, may use Tailwind directives, and its `@theme` entries become utilities. It is read in three scopes:
 
 | Scope | Where | Meaning |
 | --- | --- | --- |
 | Light | rules on `:root`, `html`, `:host` | Base values. |
 | Dark | rules whose selector has `[data-theme="dark"]` (also `data-mode`, `data-color-scheme`), `.dark`, `.theme-dark`, or any rule inside `@media (prefers-color-scheme: dark)` | Overrides for the dark theme. The viewer sets all of those on `<html>` (`data-theme`, `data-mode`, `data-color-scheme`, the `dark` and `theme-dark` classes) and makes `prefers-color-scheme` in frames answer by its toggle, so every form switches; `:root[data-theme="dark"]` is the canonical one. |
-| Theme | `@theme`, `@theme inline`, `@theme static` blocks | Tailwind namespaces that become utilities. |
+| Theme | `@theme`, `@theme inline`, `@theme static` blocks | Tailwind namespaces that become utilities (with Tailwind). |
 
 Declarations whose value is `initial`, and wildcard resets (`--color-*: initial`), are skipped.
 
@@ -135,9 +135,11 @@ Page defaults belong in `tokens.css` too, so every screen starts right:
 
 `@utility`, `@layer components` and `@keyframes` work as in any Tailwind v4 stylesheet.
 
+Without Tailwind, keep the same names in `:root` instead of `@theme`: `--font-sans`, `--text-body` with `--text-body--line-height`, `--radius-control`, `--shadow-pop`. The viewer sorts them into the same kinds (the typography page shows the scale with its line heights), and screens use them as `var(--text-body)`. `design system init` writes this form in a project without Tailwind.
+
 ### What not to put in tokens.css
 
-- `@import "tailwindcss"`: already imported before `tokens.css`.
+- `@import "tailwindcss"`: in a project with Tailwind it is already imported before `tokens.css`; in one without, screens get no Tailwind.
 - `@custom-variant dark`: already bound to `[data-theme="dark"]`.
 - `@source`: every file in `.design` is scanned; add project folders through `sources` in `.design/design.json`.
 - `@plugin` or `@config` naming a file in `.design`: refused, since Tailwind would run it in Node and `design pull` may have brought it. Name an installed package or a file in the app's own source.
@@ -162,32 +164,42 @@ The typography page renders families, the type scale and weights inside a frame 
 
 ## components/
 
-Real components, imported by screens and specimens as `@system/components/<path>`:
+Real components in the project's framework, imported by screens and specimens as `@system/components/<path>` (`@system/components/Button.vue` with the extension for `.vue`, `.svelte` and `.astro`):
 
-```tsx
-// .design/system/components/button.tsx
-import type { ButtonHTMLAttributes } from 'react'
+```vue
+<!-- .design/system/components/Button.vue -->
+<script setup lang="ts">
+import './button.css'
 
-export type ButtonKind = 'primary' | 'secondary' | 'ghost'
+withDefaults(defineProps<{ kind?: 'primary' | 'secondary' | 'ghost' }>(), { kind: 'secondary' })
+</script>
 
-const KIND: Record<ButtonKind, string> = {
-  primary: 'bg-action text-surface hover:opacity-90',
-  secondary: 'border border-rule-strong bg-surface text-ink hover:bg-soft',
-  ghost: 'text-ink hover:bg-soft',
+<template>
+  <button type="button" :class="['button', `button-${kind}`]"><slot /></button>
+</template>
+```
+
+```css
+/* .design/system/components/button.css */
+.button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  font: 500 var(--text-body) / 1 var(--font-sans);
 }
-
-export function Button({ kind = 'secondary', className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: ButtonKind }) {
-  return <button type="button" className={`inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-[13.5px] font-medium ${KIND[kind]} ${className}`} {...rest} />
+.button-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 ```
 
-- Any file type works; React components (`.tsx`, `.jsx`) are what module screens can render.
-- Components may import `react`, `motion/react`, `lucide-react`, `clsx`, `tailwind-merge`, other components, and project packages.
+- Write them in the framework the project's screens use (`design system init` scaffolds a button in it). With Tailwind, utility classes over the tokens (`bg-accent rounded-control`) work as well as CSS files.
+- Components may import other components, the framework, and the project's packages (its icon set, its animation library); foss-design adds none.
 - Folders are fine: `components/menu/index.tsx` is imported as `@system/components/menu`.
 
 ## specimens/
 
-One `.tsx`, `.jsx` or `.html` file per component page. The file name is the page id (`specimens/text-field.tsx` → `text-field`). A leading doc comment holds the metadata:
+One file per component page, in the project's framework (`.tsx`, `.vue`, `.svelte`, an Angular component `.ts`, `.astro`) or `.html`. The file name is the page id (`specimens/text-field.vue` → `text-field`). A leading doc comment holds the metadata:
 
 ```tsx
 /**
@@ -202,13 +214,13 @@ import { Button } from '@system/components/button'
 
 export default function ButtonSpecimen() {
   return (
-    <div className="flex flex-col gap-6 p-8">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="button-specimen">
+      <div className="button-row">
         <Button kind="primary">Save changes</Button>
         <Button>Cancel</Button>
         <Button kind="ghost">More</Button>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="button-row">
         <Button kind="primary" disabled>Save changes</Button>
         <Button disabled>Cancel</Button>
       </div>
@@ -225,7 +237,7 @@ export default function ButtonSpecimen() {
 | `@status` | Free text shown as a badge (`stable`, `beta`, `deprecated`). |
 | `@source` | Component source shown on the Code tab, relative to the specimen; repeat the tag or separate paths with spaces or commas. Without it, a file in `components/` with the same name (or a folder of that name) is used. Only files inside the project show (and go into builds): a path out of it, or through a dot-file or dot-folder such as `.env` or `.git`, is left out with a warning. |
 
-HTML specimens put the same tags in a leading `<!-- … -->` comment.
+HTML, Vue and Svelte specimens put the same tags in a leading `<!-- … -->` comment; Astro specimens in a `/** … */` comment at the top of the frontmatter.
 
 Specimens render with the system stylesheet at their content height, in light and dark. Show every variant, size and state with realistic labels, grouped in rows; include the awkward cases (long labels, icons only, loading, error, disabled).
 
@@ -254,8 +266,8 @@ Anything under `assets/` (subfolders included) is listed on the Assets page: ima
 
 Two ways to make the system the product's own code instead of a copy:
 
-- **The app's stylesheet.** Set `"stylesheet": "../../src/styles.css"` in `system.json` (relative to the system folder). It replaces the default entry entirely, so it must import Tailwind itself (resolved from the project's `node_modules`) and define its own dark handling (any of the forms above, a `prefers-color-scheme` query included). foss-design still adds `.design` as a Tailwind source, and the app's folder where the app's build would find its classes: `app` from `design.json`, else the package the stylesheet belongs to. The viewer reads tokens from it and from the local files it `@import`s.
-- **The app's components.** Alias the project's source folder in `.design/design.json` and import from it in screens and specimens; add the folder to `sources` so its classes are generated:
+- **The app's stylesheet.** Set `"stylesheet": "../../src/styles.css"` in `system.json` (relative to the system folder). It replaces the default entry entirely, so with Tailwind it must import Tailwind itself (resolved from the project's `node_modules`), and it defines its own dark handling (any of the forms above, a `prefers-color-scheme` query included). foss-design still adds `.design` as a Tailwind source, and the app's folder where the app's build would find its classes: `app` from `design.json`, else the package the stylesheet belongs to. The viewer reads tokens from it and from the local files it `@import`s.
+- **The app's components.** Alias the project's source folder in `.design/design.json` and import from it in screens and specimens; with Tailwind, add the folder to `sources` so its classes are generated:
 
   ```json
   { "alias": { "@/": "src/" }, "sources": ["src"] }

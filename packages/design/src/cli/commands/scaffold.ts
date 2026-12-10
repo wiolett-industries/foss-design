@@ -1,10 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { DESIGN_DIR, designPaths } from '../../core/paths'
+import { DESIGN_DIR, type DesignPaths, designPaths } from '../../core/paths'
+import { DesignProject } from '../../core/project'
 import { ID_PATTERN } from '../../core/schema'
+import { DEV_URLS } from '../../core/sources'
 import { titleize } from '../../core/text'
 import { CliError, dim, green, print } from '../log'
-import { BUTTON_SPECIMEN_TSX, BUTTON_TSX, canvasJson, mainScreen, OVERVIEW_MD, TOKENS_CSS } from '../templates'
+import { buttonFiles, canvasJson, MAIN_CSS, mainScreen, mainScreenFile, OVERVIEW_MD, tokensCss } from '../templates'
 
 function write(file: string, content: string, root: string): boolean {
   if (fs.existsSync(file)) {
@@ -29,6 +31,12 @@ export function ensureGitignored(root: string): 'added' | 'present' {
   const prefix = current && !current.endsWith('\n') ? '\n' : ''
   fs.writeFileSync(file, `${current}${prefix}${current ? '\n' : ''}# Design canvases (foss-design)\n.design/\n`)
   return 'added'
+}
+
+/** The project's framework and whether it has Tailwind, as the preview will see them. */
+function stack(paths: DesignPaths) {
+  const project = new DesignProject(paths, DEV_URLS)
+  return { framework: project.framework(), tailwind: project.tailwind() }
 }
 
 function projectName(root: string): string {
@@ -63,11 +71,12 @@ export function runSystemInit(root: string, options: { name?: string; empty: boo
   const name = options.name ?? `${base} design system`
   print(`Scaffolding the design system in ${path.relative(root, paths.system)}`)
   write(path.join(paths.system, 'system.json'), `${JSON.stringify({ name }, null, 2)}\n`, root)
-  write(path.join(paths.system, 'tokens.css'), TOKENS_CSS, root)
+  const { framework, tailwind } = stack(paths)
+  print(dim(`  ${framework === 'vanilla' ? 'no UI framework' : framework}, ${tailwind ? 'with' : 'without'} Tailwind`))
+  write(path.join(paths.system, 'tokens.css'), tokensCss(tailwind), root)
   if (!options.empty) {
     write(path.join(paths.system, 'guidelines', '01-overview.md'), OVERVIEW_MD, root)
-    write(path.join(paths.system, 'components', 'button.tsx'), BUTTON_TSX, root)
-    write(path.join(paths.system, 'specimens', 'button.tsx'), BUTTON_SPECIMEN_TSX, root)
+    for (const file of buttonFiles(framework)) write(path.join(paths.system, file.path), file.content, root)
   }
 }
 
@@ -86,7 +95,10 @@ export function runNew(root: string, id: string, options: { title?: string; empt
     )
     fs.mkdirSync(path.join(dir, 'screens'), { recursive: true })
   } else {
-    write(path.join(dir, 'canvas.json'), canvasJson(title), root)
-    write(path.join(dir, 'screens', 'Main.tsx'), mainScreen(id), root)
+    const { framework } = stack(paths)
+    const screen = mainScreenFile(framework)
+    write(path.join(dir, 'canvas.json'), canvasJson(title, screen), root)
+    write(path.join(dir, 'screens', screen), mainScreen(id, framework), root)
+    write(path.join(dir, 'screens', 'main.css'), MAIN_CSS, root)
   }
 }

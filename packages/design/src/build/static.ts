@@ -8,9 +8,10 @@ import { DesignProject } from '../core/project'
 import { type ScreenSource, type SnapshotLookup, STATIC_URLS } from '../core/sources'
 import { SYSTEM_CANVAS } from '../core/system'
 import { toPosix } from '../core/text'
+import { ASTRO_BASE, buildAstroFrames } from '../server/astro'
 import { Entries, HTML_BOOT } from '../server/entries'
 import { type FrameHead, injectIntoHtml, moduleShell, optsOutOfSystem } from '../server/html'
-import { linkShippedPackages } from '../server/links'
+import { linkPackages } from '../server/links'
 import { appPlugins, baseConfig } from '../server/vite'
 import type { Theme } from '../shared/types'
 
@@ -156,7 +157,7 @@ export async function buildSite(paths: DesignPaths, out: string, options: BuildO
 
   const entries = new Entries(project)
   entries.sync()
-  linkShippedPackages(paths, project.appDir())
+  linkPackages(paths, project.appDir())
   const publicDir = project.publicDir()
   const publicFiles = project.publicFiles()
 
@@ -165,6 +166,17 @@ export async function buildSite(paths: DesignPaths, out: string, options: BuildO
   fs.rmSync(staging, { recursive: true, force: true })
   const fonts = loadedSystem?.doc.fonts ?? []
   const sources: ScreenSource[] = [...(system?.specimens ?? []), ...canvases.flatMap((canvas) => canvas.screens)]
+
+  // Astro screens are pages Astro builds; they are staged like HTML screens, with Astro's assets
+  // under `_a/` in the staging root, where the pages' `/_a/…` URLs point.
+  const isAstro = (source: ScreenSource) =>
+    source.format === 'module' && !source.builtin && project.screenFramework(source) === 'astro'
+  const astroOut = path.join(paths.cache, 'build', 'astro')
+  if (sources.some((source) => isAstro(source) && fs.existsSync(source.file))) {
+    fs.rmSync(astroOut, { recursive: true, force: true })
+    await buildAstroFrames(project, astroOut)
+    copyTree(astroOut, path.join(staging, ASTRO_BASE.slice(1)), (file) => !file.endsWith('.html'))
+  }
   const inputs: string[] = []
   const htmlScreens: { source: ScreenSource; dir: string }[] = []
   for (const source of sources) {
@@ -184,7 +196,20 @@ export async function buildSite(paths: DesignPaths, out: string, options: BuildO
       // The public folder lands at the site root, which frames reach through `../`.
       public: publicFiles.length ? { base: `${toPosix(path.relative(dir, staging))}/`, files: publicFiles } : undefined,
     }
-    if (source.format === 'module') {
+    if (isAstro(source)) {
+      const built = path.join(astroOut, source.canvas, source.id, 'index.html')
+      if (!fs.existsSync(built)) continue
+      const raw = fs.readFileSync(built, 'utf8')
+      const withSystem = source.system && !optsOutOfSystem(raw)
+      fs.writeFileSync(
+        file,
+        injectIntoHtml(raw, {
+          ...head,
+          systemCss: withSystem ? relUrl(dir, entries.systemCssFile()) : undefined,
+          boot: relUrl(dir, path.join(entries.dir, HTML_BOOT)),
+        }),
+      )
+    } else if (source.format === 'module') {
       fs.writeFileSync(file, moduleShell(head, relUrl(dir, entries.entryFile(source))))
     } else {
       const raw = rewriteRefs(fs.readFileSync(source.file, 'utf8'), path.dirname(source.file), dir)
@@ -304,6 +329,7 @@ export async function buildSite(paths: DesignPaths, out: string, options: BuildO
   }
 
   fs.rmSync(staging, { recursive: true, force: true })
+  fs.rmSync(astroOut, { recursive: true, force: true })
   const errors = [
     ...(only ? [] : project.config().issues),
     ...(system?.doc.issues ?? []),

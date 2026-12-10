@@ -318,6 +318,12 @@ export function parseTokens(files: { file: string; css: string }[]): Token[] {
 
   for (const [name, decl] of rootVars) {
     if (consumed.has(name) || tokens.has(name)) continue
+    // Without Tailwind the type scale is plain variables, line heights beside the sizes as in @theme.
+    const companion = /^(--text-[\w-]+?)--line-height$/.exec(name)
+    if (companion) {
+      if (!lineHeights.has(companion[1]!)) lineHeights.set(companion[1]!, resolveValue(decl.value, light))
+      continue
+    }
     const lightValue = value(decl.value, light)
     const kind = namespaceOf(name)?.kind ?? inferKind(name, lightValue.value)
     tokens.set(name, {

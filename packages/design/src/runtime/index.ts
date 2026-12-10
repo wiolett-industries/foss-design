@@ -1,17 +1,18 @@
 /**
- * Runs inside every frame. Screens may import it as `@design/runtime`:
+ * Runs inside every frame, whatever renders the screen: the theme, size reporting, links, snapshots,
+ * errors and the ready signal. It knows no UI framework; each framework's adapter (`./react`,
+ * `./vue`, `./svelte`…) mounts a screen with the project's own copy of the framework and adds its
+ * idiomatic theme API. Screens import the adapter of their framework as `@design/runtime`:
  *
  *   import { holdReady, useTheme, useScreen } from '@design/runtime'
  */
 // First: every frame's own storage, before any module that reads it (storage.ts).
 import './storage'
-import { Component, type ComponentType, type ReactNode, useSyncExternalStore } from 'react'
-import { createRoot } from 'react-dom/client'
 import type { PublicFolder, ViewerMessage } from '../shared/types'
 import { FrameInspector } from './inspect'
 import { servePublicFolder } from './public'
 
-export { TypographySpecimen } from './typography'
+export { mountTypography } from './typography'
 
 export type Theme = 'light' | 'dark'
 
@@ -159,15 +160,17 @@ function recordError(message: string) {
 }
 
 /** The theme the viewer shows this screen in. */
-export function useTheme(): Theme {
-  return useSyncExternalStore(
-    (listener) => {
-      themeListeners.add(listener)
-      return () => themeListeners.delete(listener)
-    },
-    () => theme,
-    () => theme,
-  )
+export function currentTheme(): Theme {
+  return theme
+}
+
+/** Call `listener` with the theme each time the viewer switches it; returns the unsubscribe. */
+export function subscribeTheme(listener: (theme: Theme) => void): () => void {
+  const wrapped = () => listener(theme)
+  themeListeners.add(wrapped)
+  return () => {
+    themeListeners.delete(wrapped)
+  }
 }
 
 /**
@@ -181,10 +184,19 @@ export function go(target: string): never {
   throw new Error(message)
 }
 
+export interface ScreenInfo {
+  canvas: string
+  id: string
+  props: Record<string, unknown>
+}
+
 /** Where this screen sits and the props canvas.json gave it. */
-export function useScreen(): { canvas: string; id: string; props: Record<string, unknown> } {
+export function screenInfo(): ScreenInfo {
   return { canvas: config.canvas, id: config.id, props: config.props }
 }
+
+/** Same as `screenInfo()`; a plain function, so it works in every framework. */
+export const useScreen = screenInfo
 
 const px = (value: string) => Number.parseFloat(value) || 0
 
@@ -766,53 +778,87 @@ export function hmr(hot: HotContext | undefined) {
   })
 }
 
-class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  override state: { error: Error | null } = { error: null }
-
-  static getDerivedStateFromError(error: Error) {
-    return { error }
-  }
-
-  override componentDidCatch(error: Error) {
-    recordError(error.message)
-  }
-
-  override render() {
-    const { error } = this.state
-    if (!error) return this.props.children
-    return (
-      <div
-        style={{
-          boxSizing: 'border-box',
-          minHeight: '100vh',
-          padding: 24,
-          background: '#fce8e6',
-          color: '#7a1a12',
-          font: '13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace',
-        }}
-      >
-        <div style={{ fontWeight: 600, marginBottom: 8 }}>This screen crashed while rendering</div>
-        <div style={{ whiteSpace: 'pre-wrap' }}>{error.message}</div>
-        {error.stack ? (
-          <pre style={{ marginTop: 12, whiteSpace: 'pre-wrap', opacity: 0.75, fontSize: 12 }}>{error.stack}</pre>
-        ) : null}
-      </div>
-    )
-  }
-}
-
-/** Render a screen component with the props canvas.json gave it. */
-export function mount(Screen: ComponentType<Record<string, unknown>>) {
-  boot()
+/** The element a module screen mounts into: `#root`, made when the page has none. */
+export function screenHost(): HTMLElement {
   let host = document.getElementById('root')
   if (!host) {
     host = document.createElement('div')
     host.id = 'root'
     document.body.appendChild(host)
   }
-  createRoot(host).render(
-    <Boundary>
-      <Screen {...config.props} />
-    </Boundary>,
-  )
+  return host
+}
+
+const crashed = new WeakSet<HTMLElement>()
+
+/** Send a screen's error to the viewer and `design check`; gives it back as an `Error`. */
+export function reportError(error: unknown): Error {
+  const err = error instanceof Error ? error : new Error(String(error))
+  recordError(err.message)
+  return err
+}
+
+/** The panel a crashed screen shows: the message and the stack. */
+export function crashPanel(error: Error): HTMLElement {
+  const panel = document.createElement('div')
+  panel.style.cssText =
+    'box-sizing:border-box;min-height:100vh;padding:24px;background:#fce8e6;color:#7a1a12;' +
+    'font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace'
+  const title = document.createElement('div')
+  title.style.cssText = 'font-weight:600;margin-bottom:8px'
+  title.textContent = 'This screen crashed while rendering'
+  const message = document.createElement('div')
+  message.style.whiteSpace = 'pre-wrap'
+  message.textContent = error.message
+  panel.append(title, message)
+  if (error.stack) {
+    const stack = document.createElement('pre')
+    stack.style.cssText = 'margin-top:12px;white-space:pre-wrap;opacity:.75;font-size:12px'
+    stack.textContent = error.stack
+    panel.append(stack)
+  }
+  return panel
+}
+
+/**
+ * A screen that threw while rendering: the error goes to the viewer and `design check`, and the
+ * frame shows the message and stack in place of the screen. For errors the framework does not
+ * hold on to (a throw before it mounted anything, an error hook that leaves the DOM to us).
+ */
+export function showCrash(error: unknown, host: HTMLElement = screenHost()) {
+  const err = reportError(error)
+  if (crashed.has(host)) return
+  crashed.add(host)
+  host.replaceChildren(crashPanel(err))
+}
+
+/**
+ * What every adapter does around its framework's own mount: wire the frame, find the host, and turn
+ * a throw during the first render into the crash panel. `render` returns once the screen is mounted.
+ */
+export function mountWith(render: (host: HTMLElement, props: Record<string, unknown>) => void | Promise<void>) {
+  boot()
+  const host = screenHost()
+  const release = holdReady()
+  let result: void | Promise<void>
+  try {
+    result = render(host, config.props)
+  } catch (error) {
+    showCrash(error, host)
+    release()
+    return
+  }
+  Promise.resolve(result)
+    .catch((error) => showCrash(error, host))
+    .finally(release)
+}
+
+/**
+ * A framework-free screen: its module's default export is `(host, props) => cleanup?`, and it
+ * builds its own DOM in `host`.
+ */
+export function mount(render: (host: HTMLElement, props: Record<string, unknown>) => unknown) {
+  mountWith((host, props) => {
+    void render(host, props)
+  })
 }

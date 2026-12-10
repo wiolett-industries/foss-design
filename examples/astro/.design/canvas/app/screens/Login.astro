@@ -1,0 +1,32 @@
+---
+import '../styles.css'
+
+interface Props {
+  email?: string
+}
+const { email = '' } = Astro.props
+---
+
+<main class="screen">
+  <h1>Sign in</h1>
+  <p class="muted">Astro screen, rendered on the server</p>
+  <label class="field">Email <input type="email" value={email} /></label>
+  <a class="button" href="/home">Continue</a>
+  <p class="muted" id="clicks">Not clicked yet</p>
+  <button class="button secondary" type="button" id="click">Click</button>
+</main>
+
+<script>
+  let count = 0
+  const out = document.getElementById('clicks')!
+  document.getElementById('click')!.addEventListener('click', () => {
+    count++
+    out.textContent = `Clicked ${count} times`
+  })
+</script>
+
+<style>
+  h1 {
+    letter-spacing: -0.02em;
+  }
+</style>

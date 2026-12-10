@@ -18,7 +18,7 @@
 | --- | --- | --- | --- |
 | `title` | string, required | | Name in the viewer and on the home page. |
 | `description` | string | | One line under the title. |
-| `system` | boolean | `true` | Inject the design system stylesheet (Tailwind v4 + tokens) into every screen. Items can override it. |
+| `system` | boolean | `true` | Inject the design system stylesheet (the tokens, with Tailwind v4 in a project that uses it) into every screen. Items can override it. |
 | `theme` | `"light"` \| `"dark"` | follows the viewer | Theme screens open in. |
 | `cover` | string | first screen | The canvas's picture in lists: a screen id (its snapshot, which `design push` refreshes) or an image in the canvas folder (`"cover.png"`: PNG, JPEG, WebP or SVG, at most 512 KB, pushed with the canvas and counted in storage). Lists show it at 86×54 CSS pixels (8:5), cropped to its top: a custom image works at 8:5, about 344×216, with one strong shape and no small text. |
 | `pages` | array, at least one | | Pages, in menu order. |
@@ -86,14 +86,14 @@ An item without `type` is a screen. Every item may carry an `id`; without one, i
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `type` | `"screen"` | Optional. |
-| `src` | path, required | Relative to the canvas folder. `.tsx`, `.jsx`, `.ts`, `.js`, `.mjs` are module screens; `.html`, `.htm` are HTML screens. A file outside `.design` works but warns. |
+| `src` | path, required | Relative to the canvas folder. `.tsx`, `.jsx`, `.ts`, `.js`, `.mjs`, `.vue`, `.svelte`, `.astro` are module screens, rendered by the project's framework (see [Screens and runtime](screens.md)); `.html`, `.htm` are HTML screens. A file outside `.design` works but warns. |
 | `id` | id | See above. |
 | `title` | string | Label above the frame. Default: the file name, humanized. |
 | `description` | string | Shown in the layer list and play mode. |
 | `device` | preset | Frame size (table below). Default `desktop`. |
 | `width` | integer 80-8000 | Frame width in CSS pixels; overrides the device. |
 | `height` | integer 80-40000 or `"auto"` | Frame height; `"auto"` grows the frame to the content. |
-| `props` | object | Passed to the screen component as React props. |
+| `props` | object | Passed to the screen component as its props (an Angular component's inputs, `Astro.props`, a vanilla render function's second argument). |
 | `theme` | `"light"` \| `"dark"` | Pin this screen's theme; the viewer toggle no longer changes it. |
 | `system` | boolean | Override the canvas `system` setting for this screen. |
 | `route` | path pattern or array of them | The app URL this screen shows, such as `"/settings"` or `["/", "/dashboard"]`. A link in any screen of the canvas (`href="/settings"`) opens the screen whose route matches it. See [Routes](#routes). |

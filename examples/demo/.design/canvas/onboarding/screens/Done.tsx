@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check } from './icons'
 import { motion } from 'motion/react'
 
 export default function Done() {

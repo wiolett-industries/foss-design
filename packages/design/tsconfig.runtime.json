@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "dist/types"
+  },
+  "include": [],
+  "files": [
+    "src/runtime/index.ts",
+    "src/runtime/react.ts",
+    "src/runtime/preact.ts",
+    "src/runtime/solid.ts",
+    "src/runtime/vue.ts",
+    "src/runtime/svelte.ts",
+    "src/runtime/angular.ts",
+    "src/runtime/vanilla.ts"
+  ]
+}

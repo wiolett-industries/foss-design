@@ -2,8 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { type DesignPaths, PKG_ROOT } from '../core/paths'
 
-/** Packages screens can import in any project; the project's own copy wins when it has one. */
-export const SHIPPED_PACKAGES = ['react', 'react-dom', 'motion', 'lucide-react', 'clsx', 'tailwind-merge'] as const
+/**
+ * Packages foss-design used to put in front of screens from its own install (before 0.10): a link
+ * to one of them left in `.design/node_modules` would still hand screens a copy the project does not
+ * have, so it is taken out. Screens import only what the project has.
+ */
+const RETIRED_LINKS = ['react', 'react-dom', 'motion', 'lucide-react', 'clsx', 'tailwind-merge']
 
 /** The folder of package `name` visible from `fromDir`, walking up like Node does. */
 export function findPackageDir(fromDir: string, name: string, skip?: string): string | null {
@@ -27,8 +31,6 @@ function isLink(file: string): boolean {
 }
 
 export interface LinkResult {
-  /** Packages served from this tool because the project lacks them. */
-  linked: string[]
   /** Real folders the dev server must be allowed to read. */
   allow: string[]
 }
@@ -92,32 +94,20 @@ function linkTo(link: string, target: string) {
 }
 
 /**
- * Make the shipped packages resolvable from `.design` when the project does not have them,
- * through links in `.design/node_modules`. With design.json `app` (a monorepo's app package),
- * every package in the app's `node_modules` is linked there too, so screens import what the
- * app imports and share its single React.
+ * Make `.design` see what screens may import: with design.json `app` (a monorepo's app package),
+ * every package in the app's `node_modules` is linked into `.design/node_modules`, so screens import
+ * what the app imports and share its single copy of the framework. Otherwise packages resolve from
+ * `.design` upward as usual, which reaches the project's own `node_modules`. Nothing comes from
+ * foss-design's install but the runtime itself.
  */
-export function linkShippedPackages(paths: DesignPaths, appDir: string | null = null): LinkResult {
+export function linkPackages(paths: DesignPaths, appDir: string | null = null): LinkResult {
   const modules = path.join(paths.design, 'node_modules')
-  const linked: string[] = []
   const allow = new Set<string>()
   const app = appDir ? appPackages(appDir) : new Map<string, string>()
   const placedByUser = (link: string) => fs.existsSync(link) && !isLink(link)
-  for (const name of SHIPPED_PACKAGES) {
+  for (const name of RETIRED_LINKS) {
     const link = path.join(modules, name)
-    if (app.has(name) && !placedByUser(link)) continue
-    const own = placedByUser(link) ? link : findPackageDir(paths.design, name, modules)
-    if (own) {
-      allow.add(path.dirname(fs.realpathSync(own)))
-      if (isLink(link)) fs.unlinkSync(link)
-      continue
-    }
-    const shipped = findPackageDir(PKG_ROOT, name)
-    if (!shipped) continue
-    const target = fs.realpathSync(shipped)
-    allow.add(path.dirname(target))
-    ensureLink(link, target)
-    linked.push(name)
+    if (!app.has(name) && isLink(link)) fs.unlinkSync(link)
   }
   const fromApp: string[] = []
   for (const [name, target] of app) {
@@ -134,7 +124,7 @@ export function linkShippedPackages(paths: DesignPaths, appDir: string | null = 
   } catch {}
   for (const name of before) {
     const link = path.join(modules, name)
-    if (!app.has(name) && !(SHIPPED_PACKAGES as readonly string[]).includes(name) && isLink(link)) {
+    if (!app.has(name) && isLink(link)) {
       fs.unlinkSync(link)
       // A scope folder left empty goes too.
       if (name.startsWith('@'))
@@ -154,5 +144,5 @@ export function linkShippedPackages(paths: DesignPaths, appDir: string | null = 
   linkTo(path.join(modules, 'foss-design-cli'), target)
   if (!app.has('foss-design')) linkTo(path.join(modules, 'foss-design'), target)
   allow.add(target)
-  return { linked, allow: [...allow] }
+  return { allow: [...allow] }
 }

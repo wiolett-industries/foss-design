@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { DEVICE_NAMES } from '../shared/devices'
 import { routeError } from '../shared/routes'
+import { FRAMEWORKS } from './framework'
 
 const id = z
   .string()
@@ -26,9 +27,9 @@ export const DesignConfigSchema = z.strictObject({
   name: z.string().min(1).optional(),
   /** Import aliases for screens, relative to the project root: `{ "@/": "src/" }`. */
   alias: z.record(z.string(), z.string()).optional(),
-  /** Extra folders Tailwind scans for class names, relative to the project root. */
+  /** Extra folders Tailwind scans for class names, relative to the project root (with Tailwind on). */
   sources: z.array(z.string()).optional(),
-  /** A monorepo's app package, relative to the project root: screens import its dependencies and its React. */
+  /** A monorepo's app package, relative to the project root: screens import its dependencies and its framework. */
   app: z.string().min(1).optional(),
   /** A folder served at the root of every screen, like Vite's `public`, relative to the project root. */
   public: z.string().min(1).optional(),
@@ -37,6 +38,16 @@ export const DesignConfigSchema = z.strictObject({
    * the app's code, which this only picks from.
    */
   vitePlugins: z.array(z.string().min(1)).optional(),
+  /**
+   * The UI framework screens are written in, mounted with the project's own copy of it. Found from
+   * the project's (or the app's) `package.json` when left out; `vanilla` for none.
+   */
+  framework: z.enum(FRAMEWORKS).optional(),
+  /**
+   * Tailwind for screens: the design tokens as utilities and the classes screens use. On when the
+   * project has Tailwind, off otherwise, where screens get the tokens as plain CSS variables.
+   */
+  tailwind: z.boolean().optional(),
   port: z.number().int().min(1).max(65535).optional(),
 })
 export type DesignConfig = z.infer<typeof DesignConfigSchema>

@@ -1,6 +1,6 @@
 {
   "name": "foss-design",
-  "version": "0.9.16",
+  "version": "0.10.0",
   "description": "Design canvases and design systems on your machine: live, animated, clickable screens on an infinite canvas, kept in a gitignored .design folder and previewed locally. Two skills: designing-canvases and building-design-systems.",
   "author": {
     "name": "Wiolett Industries",
@@ -14,7 +14,7 @@
   "interface": {
     "displayName": "foss-design",
     "shortDescription": "Design canvases and design systems",
-    "longDescription": "Design UI as real, live screens: React or HTML pages with animations, forms and navigation, laid out on an infinite canvas with pages, notes and a play mode. Keep the design system (tokens, components with live specimens, guidelines, assets) next to them in a gitignored .design folder, check every screen in Chrome, screenshot it for review, and preview everything in a local viewer. No accounts, no uploads, no size limits.",
+    "longDescription": "Design UI as real, live screens: components in the project's own framework (React, Vue, Svelte, Solid, Preact, Angular, Astro) or HTML pages, with animations, forms and navigation, laid out on an infinite canvas with pages, notes and a play mode. Keep the design system (tokens, components with live specimens, guidelines, assets) next to them in a gitignored .design folder, check every screen in Chrome, screenshot it for review, and preview everything in a local viewer. No accounts, no uploads, no size limits.",
     "developerName": "Wiolett Industries",
     "category": "Developer Tools",
     "capabilities": ["Instructions"],

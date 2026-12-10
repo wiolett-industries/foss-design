@@ -1,0 +1,39 @@
+{
+  "title": "Sign in",
+  "pages": [
+    {
+      "id": "flow",
+      "title": "Flow",
+      "sections": [
+        {
+          "title": "Sign in",
+          "items": [
+            {
+              "src": "screens/login.ts",
+              "device": "phone",
+              "route": "/",
+              "props": {
+                "email": "ada@example.com"
+              }
+            },
+            {
+              "src": "screens/home.html",
+              "device": "phone",
+              "route": "/home"
+            },
+            {
+              "id": "login-dark",
+              "src": "screens/login.ts",
+              "device": "phone",
+              "theme": "dark",
+              "title": "Sign in · dark",
+              "props": {
+                "email": "ada@example.com"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

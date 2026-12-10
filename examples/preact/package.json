@@ -1,0 +1,12 @@
+{
+  "name": "foss-design-example-preact",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "preact": "^10.27.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.0",
+    "vite": "^8.0.0"
+  }
+}

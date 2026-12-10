@@ -1,4 +1,4 @@
-import { ArrowLeft, MailCheck } from 'lucide-react'
+import { ArrowLeft, MailCheck } from './icons'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 

@@ -6,8 +6,8 @@ Design canvases and design systems for coding agents, on your own machine.
 
 foss-design replaces the design canvas and design system parts of Claude Artifacts / Claude Design with something that lives in your repository and needs no account:
 
-- **Live screens on an infinite canvas.** Every artboard is a real page, a React component or an HTML file, rendered in its own frame: animations, hover states, forms and navigation work. Pages, sections, notes, pan and zoom, a play mode, light and dark.
-- **A design system next to it.** Tokens become Tailwind v4 utilities in every screen, components are importable, and the viewer turns it all into a style guide: colors, typography, spacing and shape, motion, component specimens, guidelines, assets.
+- **Live screens on an infinite canvas.** Every artboard is a real page, a component in the project's own framework (React, Vue, Svelte, Solid, Preact, Angular, Astro) or an HTML file, rendered in its own frame with the project's own copy of that framework: animations, hover states, forms and navigation work. Pages, sections, notes, pan and zoom, a play mode, light and dark.
+- **A design system next to it.** Tokens are CSS variables in every screen (and Tailwind v4 utilities in projects that use Tailwind), components are importable, and the viewer turns it all into a style guide: colors, typography, spacing and shape, motion, component specimens, guidelines, assets.
 - **Files, not uploads.** Everything is in a gitignored `.design/` folder. The viewer is a local dev server with hot reload; there is nothing to publish, no size limit, no capability flags.
 - **Any agent.** Two skills teach Claude Code, Codex and other Agent Skills clients the format and the workflow; the `design` CLI checks screens in Chrome and screenshots them so the agent can review its own work.
 
@@ -51,11 +51,11 @@ Requirements: Node.js 20.19 or newer. `check --render` and `shot` use an install
 
 ```
 .design/
-  design.json                  name, import aliases, the app package in a monorepo, extra Tailwind sources, public folder, the app's Vite plugins screens use, port
+  design.json                  name, framework and Tailwind overrides, import aliases, the app package in a monorepo, extra Tailwind sources, public folder, the app's Vite plugins screens use, port
   icon.svg                     the project icon (`design icon`; also .png or .webp, at most 256 KB)
   system/
     system.json                name, description, web fonts, optional custom stylesheet
-    tokens.css                 CSS variables (light, dark) and the @theme mapping to Tailwind
+    tokens.css                 CSS variables (light, dark), and the @theme mapping with Tailwind
     components/                components screens import as @system/components/…
     specimens/                 one page per component, every variant and state
     guidelines/                Markdown pages
@@ -63,7 +63,7 @@ Requirements: Node.js 20.19 or newer. `check --render` and `shot` use an install
   canvas/
     <canvas-id>/
       canvas.json              pages → sections → screens, URLs, notes, images
-      screens/                 .tsx (default export) or .html
+      screens/                 components (.tsx, .vue, .svelte, .astro, Angular .ts) or .html
       assets/
       .drawings.json           idea boards and screen markup drawn in the viewer (written by the viewer)
   .cache/                      generated; safe to delete
@@ -94,7 +94,7 @@ A minimal `canvas.json`:
 }
 ```
 
-Screens get Tailwind v4 with the design tokens, React, `motion`, `lucide-react`, `clsx` and `tailwind-merge` even when the project has none of them (the project's own copies win when present), plus the project's other packages and any aliases from `design.json`. Screens get the app's `import.meta.env.VITE_*` from its `.env` files, as the app does. `"vitePlugins": ["vite-plugin-svgr"]` in `design.json` gives screens plugins of the app's own `vite.config` (for `*.svg?react`, say): `design.json` only names them, and they come with the options the app gives them. `"public": "public"` in `design.json` serves the app's public folder at the root of every screen, so `/logo.png` loads as it does in the app; `design push` uploads it with each canvas, within the account's storage. Screens link like the app does: give each screen its app URL as `route` in `canvas.json` (`"route": "/orders/:id"`), and a plain `<a href="/orders/42">` or a router's `navigate()` in any screen opens the screen whose route matches. Other links and forms never take the frame off its screen, and `design check --render` lists links that lead to no screen. (`go()` from `@design/runtime` was removed in 0.5.)
+Screens are written in the project's own framework and use the project's own packages: foss-design ships no UI framework, icon set or component library, and adds nothing to the project. The framework is read from `package.json` (Astro, Angular, Svelte, Vue, Solid, Preact or React; none means plain TypeScript and HTML screens), or set with `"framework"` in `design.json`. Each framework's compiler plugin comes from the app's own `vite.config` with the app's options; Angular screens compile through `@analogjs/vite-plugin-angular`, and Astro screens render on the project's own Astro dev server, with its `astro.config` and integrations. Screens get the design tokens as CSS variables, plus Tailwind v4 with the tokens as utilities when the project uses Tailwind (`"tailwind"` in `design.json` overrides it), and any aliases from `design.json`. Screens get the app's `import.meta.env.VITE_*` from its `.env` files, as the app does. `"vitePlugins": ["vite-plugin-svgr"]` in `design.json` gives screens plugins of the app's own `vite.config` (for `*.svg?react`, say): `design.json` only names them, and they come with the options the app gives them. `"public": "public"` in `design.json` serves the app's public folder at the root of every screen, so `/logo.png` loads as it does in the app; `design push` uploads it with each canvas, within the account's storage. Screens link like the app does: give each screen its app URL as `route` in `canvas.json` (`"route": "/orders/:id"`), and a plain `<a href="/orders/42">` or a router's `navigate()` in any screen opens the screen whose route matches. Other links and forms never take the frame off its screen, and `design check --render` lists links that lead to no screen. (`go()` from `@design/runtime` was removed in 0.5.)
 
 The complete formats are in the skills: [canvas.json](skills/designing-canvases/references/canvas-json.md), [screens and runtime](skills/designing-canvases/references/screens.md), [design system](skills/building-design-systems/references/system-format.md).
 
@@ -146,7 +146,7 @@ The complete formats are in the skills: [canvas.json](skills/designing-canvases/
 
   Big canvases stay smooth: screens in view run live from 20% zoom (up to 12, a few loading at a time once the camera rests), screens you passed sleep behind a snapshot and wake without reloading, and the rest show snapshots — small ones when zoomed out, full ones up close. The dev server loads frames from the viewer's twin host (`127.0.0.1` when the viewer is on `localhost`), so the browser runs them in their own process and they cannot stall panning. `127.0.0.1` serves frames only: a viewer opened there moves to `localhost`, and the API there takes snapshots and nothing else. The server answers on loopback names at its own port only (`localhost`, `*.localhost`, `127.0.0.1`, `[::1]`), and shows the code of the files the style guide lists, never a dot-file. Zooming out stops at 10%; a page too big to see at 20% opens at its top instead of all at once.
 - `/c/<canvas>/play/<screen>` shows one screen with previous and next. Links between screens follow screen routes on the canvas, in play mode and on a phone.
-- **Inspect** (the button in the top bar, or `I`) on the canvas and in play: hover a screen to see margin, padding and content, click an element for the right-hand panel — the React component that rendered it and its file, box model, layout, typography, colors, radius and shadow traced back to design tokens, Tailwind classes, attributes, children — and copy its CSS. Clicks go to the inspector, not the screen. Hold ⌘/Ctrl to highlight without switching Inspect on; click while holding to pick.
+- **Inspect** (the button in the top bar, or `I`) on the canvas and in play: hover a screen to see margin, padding and content, click an element for the right-hand panel — the component that rendered it and its file (React, Vue, Svelte; the component for Angular), box model, layout, typography, colors, radius and shadow traced back to design tokens, its classes, attributes, children — and copy its CSS. Clicks go to the inspector, not the screen. Hold ⌘/Ctrl to highlight without switching Inspect on; click while holding to pick.
 - **Idea board**: the tile above the zoom controls opens the page's board over the canvas; whether it is open, and where it looks, is kept per page for the session, Esc closes it. The board has no edges: scroll pans, ⌘/Ctrl + scroll or a pinch zooms, space or the middle button drags, ⇧1 shows all of it. Draw with a pen (pressure from a stylus), arrows, rectangles and text in four inks that follow the theme; `P` `A` `R` `T` `E` pick the tools, `1`–`4` the inks, ⌘Z and ⇧⌘Z undo and redo, the eraser takes whole strokes. It is where the user sketches what they have in mind for the agent: `design drawings` lists what is on it and `design shot <canvas> --board` gives the pictures, one per group of sketches.
 - **Markup**: *Mark up* in a selected screen's bar draws over that screen on the canvas, with the same tools (red ink first); space or the middle button still pans, Esc or *Done* ends it. The bars along the bottom stay clear of the zoom controls: short of room they move aside and fold the inks into one button. The markup stays over the screen, moves and zooms with it, and `design shot <canvas>/<screen> --markup` shoots the screen with it on top. Clear it with the toolbar's *Erase everything* or `design drawings <canvas>/<screen> --clear`.
 

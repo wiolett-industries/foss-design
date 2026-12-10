@@ -1,4 +1,4 @@
-import { Bell, FileText, Folder, Home, Search, Users } from 'lucide-react'
+import { Bell, FileText, Folder, Home, Search, Users } from './icons'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 

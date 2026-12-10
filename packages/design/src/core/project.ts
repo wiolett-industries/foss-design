@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Issue, ProjectInfo } from '../shared/types'
 import { listCanvasIds, loadCanvas, type ResolvedCanvas, summarize } from './canvas'
+import { declaredPackages, detectFramework, type Framework, screenFramework } from './framework'
 import { iconFile, iconProblem } from './icon'
 import { type DesignPaths, isInside, packageVersion, relToDesign, relToRoot } from './paths'
 import { publicFiles } from './public'
@@ -79,6 +80,36 @@ export class DesignProject {
   appDir(): string | null {
     const configured = this.config().config.app
     return configured === undefined ? null : path.resolve(this.paths.root, configured)
+  }
+
+  /** The folders whose `package.json` say what the screens may use: the app's (design.json `app`) and the project root's. */
+  packageDirs(): string[] {
+    const app = this.appDir()
+    return app ? [app, this.paths.root] : [this.paths.root]
+  }
+
+  /** Every package the project and the app declare. */
+  declared(): Set<string> {
+    return new Set(this.packageDirs().flatMap((dir) => [...declaredPackages(dir)]))
+  }
+
+  /** The project's UI framework: design.json `framework`, else what its `package.json` points to. */
+  framework(): Framework {
+    return this.config().config.framework ?? detectFramework(this.packageDirs())
+  }
+
+  /** The framework that renders a screen, or 'html' for an HTML page. */
+  screenFramework(source: ScreenSource): Framework | 'html' {
+    if (source.format === 'html') return 'html'
+    return screenFramework(source.file, this.framework(), this.declared()) ?? 'vanilla'
+  }
+
+  /** Whether screens get Tailwind: design.json `tailwind`, else whether the project uses Tailwind. */
+  tailwind(): boolean {
+    const configured = this.config().config.tailwind
+    if (configured !== undefined) return configured
+    const declared = this.declared()
+    return declared.has('tailwindcss') || declared.has('@tailwindcss/vite') || declared.has('@tailwindcss/postcss')
   }
 
   /** The public folder from design.json, when it is a folder inside the project. */

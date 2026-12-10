@@ -12,3 +12,8 @@ coverage/
 **/.design/.cache/
 **/.design/node_modules/
 /.tmp/
+
+# Example projects install their own framework; lockfiles stay local.
+examples/*/package-lock.json
+# Astro writes its generated types next to the example.
+examples/*/.astro/

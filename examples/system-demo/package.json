@@ -1,0 +1,10 @@
+{
+  "name": "foss-design-example-system-demo",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.0"
+  }
+}

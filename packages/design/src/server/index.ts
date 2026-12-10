@@ -7,15 +7,16 @@ import { designPaths, isInside, PKG, packageVersion, relToDesign } from '../core
 import { DesignProject } from '../core/project'
 import { DEV_URLS, type ScreenSource } from '../core/sources'
 import { SYSTEM_CANVAS } from '../core/system'
-import { escapeHtml, toPosix } from '../core/text'
+import { escapeHtml, scriptJson, toPosix } from '../core/text'
 import type { Theme } from '../shared/types'
 import { handleApi, sendJson } from './api'
+import { ASTRO_BASE, AstroDev, astroErrorMessage } from './astro'
 import { DrawingHub } from './drawings'
-import { Entries, HTML_BOOT } from './entries'
+import { ASTRO_ERROR, Entries, HTML_BOOT } from './entries'
 import { EventHub } from './events'
 import { FRAME_HOST, isAllowedHost, isFrameApi, parseHost, VIEWER_HOST } from './hosts'
 import { type FrameHead, injectIntoHtml, moduleShell, optsOutOfSystem } from './html'
-import { linkShippedPackages } from './links'
+import { linkPackages } from './links'
 import { SnapshotStore } from './snapshots'
 import { clearState, writeState } from './state'
 import { appPlugins, baseConfig, dropStaleDepCache, installStamp } from './vite'
@@ -83,7 +84,8 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   const project = new DesignProject(paths, DEV_URLS, snapshots.lookup)
   const entries = new Entries(project)
   entries.sync()
-  const links = linkShippedPackages(paths, project.appDir())
+  const astro = new AstroDev(project)
+  const links = linkPackages(paths, project.appDir())
   const events = new EventHub()
   const drawings = new DrawingHub(paths, (id) => project.canvasIds().includes(id))
   const httpServer = http.createServer()
@@ -120,6 +122,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
       forwardConsole: false,
     },
     optimizeDeps: {
+      ...base.optimizeDeps,
       entries: entries.files().map((file) => toPosix(path.relative(paths.design, file))),
     },
   })
@@ -167,6 +170,29 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     }
   }
 
+  // Astro screens: the page Astro renders, with the frame's head put in like an HTML screen's.
+  const serveAstroScreen = async (res: ServerResponse, url: URL, source: ScreenSource) => {
+    const page = await astro.render(source)
+    let html: string
+    if (page.ok) {
+      const withSystem = source.system && !optsOutOfSystem(page.html)
+      // Not through Vite: the page's own URLs are Astro's, under /_a/.
+      html = injectIntoHtml(
+        page.html,
+        frameHead(source, { systemCss: withSystem ? `/_fs${systemCssUrl}` : undefined, boot: `/_fs${bootUrl}` }),
+      )
+    } else {
+      const message = astroErrorMessage(page.html, page.status)
+      const shell = moduleShell(
+        frameHead(source),
+        `/${relToDesign(paths, path.join(entries.dir, ASTRO_ERROR))}`,
+      ).replace('</head>', `<script>window.__DESIGN_ASTRO_ERROR__=${scriptJson(message)}</script>\n</head>`)
+      html = await vite.transformIndexHtml(url.pathname + url.search, shell)
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+    res.end(html)
+  }
+
   const serveModuleShell = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
     const [canvas = '', id = ''] = url.pathname.slice('/_s/'.length).split('/').map(decodeURIComponent)
     const source = project.source(canvas, id)
@@ -174,6 +200,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
       notFoundPage(res, 'Screen not found', `No screen "${id}" in "${canvas}". Check canvas.json.`)
       return
     }
+    if (project.screenFramework(source) === 'astro') return serveAstroScreen(res, url, source)
     if (!fs.existsSync(entries.entryFile(source))) entries.sync()
     const entryUrl = `/${relToDesign(paths, entries.entryFile(source))}`
     const html = await vite.transformIndexHtml(url.pathname + url.search, moduleShell(frameHead(source), entryUrl))
@@ -235,6 +262,10 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
           .catch(fail)
         return
       }
+      if (url.pathname.startsWith(`${ASTRO_BASE}/`)) {
+        astro.proxy(req, res)
+        return
+      }
       if (url.pathname.startsWith('/_s/')) {
         serveModuleShell(req, res, url).catch(fail)
         return
@@ -251,6 +282,17 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
           return
         }
         vite.middlewares(req, res, () => notFoundPage(res, 'Not found', url.pathname))
+        return
+      }
+      // Astro's dev server addresses its scripts and modules from the root (`/@vite/client`, `/@fs/…`);
+      // on the frames' host, where the root is no viewer's, what is not ours goes to it. Page loads
+      // are no Astro module: those still go to the viewer, which sends them to its own host.
+      const navigation = req.headers['sec-fetch-dest'] === 'document' || /text\/html/.test(req.headers.accept ?? '')
+      if (astro.active && !navigation && parseHost(req.headers.host)?.name === FRAME_HOST) {
+        const rel = publicRel(url.pathname.slice(1))
+        if (servePublic && rel !== null && project.isPublicFile(rel))
+          servePublic(req, res, () => notFoundPage(res, 'Not found', url.pathname))
+        else astro.proxy(req, res)
         return
       }
       if (viewer) {
@@ -273,7 +315,16 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   // Drawings sockets; Vite's HMR socket on the same server answers only its own protocol.
   httpServer.on('upgrade', (req: IncomingMessage, socket, head: Buffer) => {
     const pathname = new URL(req.url ?? '/', 'http://localhost').pathname
-    if (pathname.startsWith('/api/drawings/')) drawings.upgrade(req, socket, head, listening(), options.host)
+    const toAstro =
+      pathname.startsWith(`${ASTRO_BASE}/`) ||
+      (astro.active &&
+        parseHost(req.headers.host)?.name === FRAME_HOST &&
+        !pathname.startsWith('/_fs/') &&
+        !pathname.startsWith('/api/'))
+    if (toAstro) {
+      if (isAllowedHost(req.headers.host, listening(), options.host)) astro.upgrade(req, socket, head)
+      else socket.destroy()
+    } else if (pathname.startsWith('/api/drawings/')) drawings.upgrade(req, socket, head, listening(), options.host)
     else if (pathname.startsWith('/api/')) socket.destroy()
   })
 
@@ -367,6 +418,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
       closed = true
       events.close()
       drawings.close()
+      await astro.close()
       await vite.close()
       await new Promise<void>((resolve) => {
         httpServer.close(() => resolve())

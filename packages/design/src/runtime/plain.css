@@ -1,0 +1,4 @@
+/* Loaded into every screen before the design system's tokens when the project has no Tailwind. */
+#root {
+  display: flow-root;
+}

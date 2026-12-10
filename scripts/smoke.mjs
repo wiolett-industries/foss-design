@@ -94,7 +94,7 @@ try {
   // Ask the server that failed directly: whose 404 it is, and what it says.
   try {
     const state = JSON.parse(fs.readFileSync(path.join(project, '.design', '.cache', 'server.json'), 'utf8'))
-    for (const probe of ['/_fs/@vite/client', '/_fs/canvas/smoke/screens/Main.tsx']) {
+    for (const probe of ['/_fs/@vite/client', '/_fs/canvas/smoke/screens/main.html']) {
       const res = await fetch(`${state.url}${probe}`)
       console.error(`--- GET ${probe} → ${res.status}\n${(await res.text()).slice(0, 400)}`)
     }

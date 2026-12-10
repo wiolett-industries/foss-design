@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, Eye, EyeOff } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Eye, EyeOff } from './icons'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 

@@ -1,0 +1,44 @@
+/*
+ * Design tokens as CSS variables. This project has no Tailwind, so screens use them in their own
+ * styles: var(--accent), var(--radius)…
+ */
+
+:root {
+  /* @group Surfaces */
+  /* Page background */
+  --bg: #f6f7f9;
+  /* Cards and inputs */
+  --surface: #ffffff;
+  --rule: #dde1e6;
+
+  /* @group Text */
+  --ink: #15171c;
+  --muted: #646b76;
+
+  /* @group Accent */
+  --accent: #3355ee;
+  --accent-ink: #ffffff;
+
+  /* @group Shape */
+  --radius: 10px;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #111317;
+  --surface: #1a1d23;
+  --rule: #2c3038;
+  --ink: #eef0f3;
+  --muted: #9aa1ab;
+  --accent: #6f8cff;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}

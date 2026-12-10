@@ -1,0 +1,11 @@
+{
+  "name": "foss-design-example-verify",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.0",
+    "motion": "^12.0.0"
+  }
+}
